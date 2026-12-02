@@ -8,9 +8,21 @@ While the project is below 1.0, minor releases may include breaking API changes.
 
 ## [Unreleased]
 
+### Added
+
+- Phase 1: graph IR with zod schemas, fluent builder, `compile`/`getArgs` and filtergraph escaping, with argv parity against the goldens exported from the Python reference (compile and escape cases; the recipe graphs compile to the same argv too, the recipe functions themselves come in phase 4).
+
+### Intentional differences from the Python reference
+
+- The fluent API names things explicitly: `pad()` selects a filter output pad and `select()` an input stream selector (Python overloaded indexing). `overwrite()` and `globalArgs()` return a new stream instead of changing the shared graph.
+- Combining two separately built chains of the same shape keeps both. Python treated structurally identical nodes from different graphs as one, silently dropping a branch.
+- Compile errors are `GraphError`: unknown stream references, filter cycles, a single-value option given `null` or a list. Filter arguments must be strings, numbers or booleans.
+- JavaScript has no separate float type, so `input(f, { ss: 1.0 })` writes `1`. `parseGraph` keeps Python's spelling (`1.0`) for JSON documents.
+- `concat` rejects `v=0, a=0`.
+
 ### Changed
 
-- Rewrite in TypeScript (decision of 23 Nov 2026). Phase 0 only: package scaffold (Node >= 24.12, ESM, zod, eslint, vitest), `make verify`, `make doctor`, `make hooks`, `make release`, and the golden-argv export script. No ffmpeg feature exists in TypeScript yet.
+- Rewrite in TypeScript (decision of 23 Nov 2026). Phase 0: package scaffold (Node >= 24.12, ESM, zod, eslint, vitest), `make verify`, `make doctor`, `make hooks`, `make release`, and the golden-argv export script.
 - The Python package moved unchanged to `reference/python/` from the closed PR 6 head `211d45bf428c35c66fbf595fe48278ea7ff55b74` (see `reference/python/SOURCE-COMMIT`). It is frozen, is not built or published, and is excluded from `make verify`. It is removed once the TypeScript parity suite is green.
 - Removed the Python CI and PyPI publish workflows. No PyPI release will be made (ruling); the published `ffmpeg-zeo 0.1.0` stays as it is.
 
