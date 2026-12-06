@@ -22,6 +22,29 @@ export { escapeChars, escapeFilterToken } from "./escape.js";
 export { assertLocalFilenames, assertLocalPath } from "./filenames.js";
 export { concat, filterStreams, input, mergeOutputs, output, Stream, type FilterOptions } from "./fluent.js";
 export * from "./ir.js";
+export {
+  burnSubtitles,
+  clip,
+  concatDemuxer,
+  convert,
+  extractAudio,
+  extractCover,
+  listRecipes,
+  RECIPES,
+  runRecipe,
+  scale,
+  thumbnail,
+  transcodeH264,
+  type ClipOptions,
+  type ConvertOptions,
+  type ExtractAudioOptions,
+  type RecipeArgs,
+  type RecipeName,
+  type ScaleOptions,
+  type ThumbnailOptions,
+  type TimeValue,
+  type TranscodeH264Options,
+} from "./recipes.js";
 export { formatValue, type Scalar } from "./value.js";
 
 /**
