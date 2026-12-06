@@ -76,7 +76,8 @@ if (a.join(" ").includes("volume=")) {
     setup(block("-26.0", "-12.0"), block("-16.1", "-2.1"));
     const dst = join(dir, `o${n}.m4a`);
     const report = await measuredGain(src(), dst, { cmd, span: { startS: 5.5, endS: 1198 } });
-    expect(report).toMatchObject({ mode: "constant", gainDb: 10, limitedBy: "none", passed: true, shortfallLu: 0.10000000000000142 });
+    expect(report).toMatchObject({ mode: "constant", gainDb: 10, limitedBy: "none", passed: true });
+    expect(report.shortfallLu).toBeCloseTo(0.1);
     expect(JSON.parse(readFileSync(argvLog, "utf8"))).toEqual([
       "-ss", "5.5", "-to", "1198", "-i", src(),
       "-filter_complex", "[0:a]volume=10dB[s0]",
