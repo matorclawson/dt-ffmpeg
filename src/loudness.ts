@@ -22,17 +22,17 @@ export const LOUDNESS = {
 
 /** Options of ffmpeg's `loudnorm` filter. Values are passed through as written. */
 export interface LoudnormOptions {
-  I?: number;
-  LRA?: number;
-  TP?: number;
-  measured_I?: number;
-  measured_LRA?: number;
-  measured_TP?: number;
-  measured_thresh?: number;
-  offset?: number;
-  linear?: boolean;
-  dual_mono?: boolean;
-  print_format?: "none" | "json" | "summary";
+  I?: number | undefined;
+  LRA?: number | undefined;
+  TP?: number | undefined;
+  measured_I?: number | undefined;
+  measured_LRA?: number | undefined;
+  measured_TP?: number | undefined;
+  measured_thresh?: number | undefined;
+  offset?: number | undefined;
+  linear?: boolean | undefined;
+  dual_mono?: boolean | undefined;
+  print_format?: "none" | "json" | "summary" | undefined;
 }
 
 /** Add a typed `loudnorm` node to a stream. Booleans are written as `true`/`false`, as ffmpeg expects. */
