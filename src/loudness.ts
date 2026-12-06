@@ -45,7 +45,16 @@ export function loudnorm(stream: Stream, options: LoudnormOptions = {}): Stream 
   return stream.filter("loudnorm", [], written);
 }
 
-export type LoudnessCheck = "integrated" | "truePeak" | "lraDrop" | "parse" | "encode";
+export type LoudnessCheck =
+  | "integrated"
+  | "truePeak"
+  | "lraDrop"
+  | "parse"
+  | "encode"
+  | "sameFile"
+  | "inputChanged"
+  | "inputRead"
+  | "ffmpegDetect";
 
 /** A loudness job failed. `check` and `field` follow dt-video SOW-01 section 4.5. */
 export class LoudnessError extends Error {
