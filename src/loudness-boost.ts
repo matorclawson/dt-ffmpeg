@@ -83,7 +83,7 @@ const section = (m: { integrated: number; truePeak: number; lra: number; thresho
 });
 
 /** realpath of the parent plus the basename: the output does not exist yet, the input does. */
-function canonical(path: string): string {
+export function canonical(path: string): string {
   const full = resolve(path);
   let parent: string;
   try {
@@ -94,7 +94,7 @@ function canonical(path: string): string {
   return join(parent, basename(full));
 }
 
-async function sameInode(a: string, b: string): Promise<boolean> {
+export async function sameInode(a: string, b: string): Promise<boolean> {
   try {
     const [x, y] = await Promise.all([stat(a), stat(b)]);
     return x.ino === y.ino && x.dev === y.dev;
@@ -103,7 +103,7 @@ async function sameInode(a: string, b: string): Promise<boolean> {
   }
 }
 
-async function detectFfmpeg(options: RunOptions): Promise<string> {
+export async function detectFfmpeg(options: RunOptions): Promise<string> {
   const cmd = options.cmd ?? ((options.env ?? process.env)["FFMPEG_BINARY"] || "ffmpeg");
   const [file, ...prefix] = typeof cmd === "string" ? [cmd] : cmd;
   if (file === undefined) throw new Error("empty cmd");

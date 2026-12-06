@@ -54,7 +54,8 @@ export type LoudnessCheck =
   | "sameFile"
   | "inputChanged"
   | "inputRead"
-  | "ffmpegDetect";
+  | "ffmpegDetect"
+  | "floor";
 
 /** A loudness job failed. `check` and `field` follow dt-video SOW-01 section 4.5. */
 export class LoudnessError extends Error {

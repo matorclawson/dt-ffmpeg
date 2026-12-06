@@ -23,6 +23,16 @@ export { assertLocalFilenames, assertLocalPath } from "./filenames.js";
 export { concat, filterStreams, input, mergeOutputs, output, Stream, type FilterOptions } from "./fluent.js";
 export * from "./ir.js";
 export {
+  measuredGain,
+  MEASURED_GAIN_DEFAULTS,
+  planGain,
+  type GainLimit,
+  type GainPlan,
+  type MeasuredGainOptions,
+  type MeasuredGainReport,
+  type MeasuredGainTargets,
+} from "./measured-gain.js";
+export {
   loudnessBoost,
   LoudnessJobError,
   type FailedAt,
