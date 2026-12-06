@@ -23,6 +23,19 @@ export { assertLocalFilenames, assertLocalPath } from "./filenames.js";
 export { concat, filterStreams, input, mergeOutputs, output, Stream, type FilterOptions } from "./fluent.js";
 export * from "./ir.js";
 export {
+  loudnorm,
+  LOUDNESS,
+  LoudnessError,
+  measureLoudness,
+  parseApplied,
+  parseMeasurement,
+  type AppliedMeasurement,
+  type LoudnessCheck,
+  type LoudnormOptions,
+  type MeasureLoudnessOptions,
+  type Measurement,
+} from "./loudness.js";
+export {
   burnSubtitles,
   clip,
   concatDemuxer,
