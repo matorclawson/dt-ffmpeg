@@ -1,5 +1,14 @@
 import { readFileSync } from "node:fs";
 
+export {
+  cacheDir,
+  doctor,
+  resolveBinaries,
+  type BinaryInfo,
+  type BinarySource,
+  type DoctorReport,
+  type ResolveOptions,
+} from "./bins.js";
 export { compile, getArgs, type ArgsOptions, type CompileOptions } from "./compile.js";
 export {
   BinaryNotFoundError,
