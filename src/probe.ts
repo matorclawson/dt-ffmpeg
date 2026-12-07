@@ -96,7 +96,7 @@ export function summarize(result: ProbeResult): ProbeSummary {
 }
 
 export interface ProbeOptions extends ProcessOptions {
-  /** The command, or a command prefix. Default: `FFPROBE_BINARY`, then `PATH`, then the cache directory. */
+  /** The command, or a command prefix. Default: `FFPROBE_BINARY`, then `PATH`. */
   cmd?: string | string[];
   /** Extra ffprobe options, such as `{ show_frames: null }`. */
   options?: Options;

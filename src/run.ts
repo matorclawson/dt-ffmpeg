@@ -19,7 +19,7 @@ export { DEFAULT_STDERR_LIMIT, DEFAULT_STDOUT_LIMIT, type ProcessResult } from "
 export type { Progress } from "./progress.js";
 
 export interface CommonRunOptions extends ProcessOptions {
-  /** The command, or a command prefix. Default: `FFMPEG_BINARY`, then `PATH`, then the cache directory. */
+  /** The command, or a command prefix. Default: `FFMPEG_BINARY`, then `PATH`. */
   cmd?: string | string[];
   /** Replaces the graph's overwrite policy. */
   overwrite?: OverwritePolicy;
