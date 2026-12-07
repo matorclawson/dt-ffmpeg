@@ -23,8 +23,12 @@
     },
     "./package.json": "./package.json"
   },
+  "bin": {
+    "dt-ffmpeg": "./bin/dt-ffmpeg.js"
+  },
   "files": [
-    "dist"
+    "dist",
+    "bin"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
