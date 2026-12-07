@@ -8,7 +8,7 @@ const execFileAsync = promisify(execFile);
 export interface FilterInfo {
   name: string;
   description: string;
-  /** The three capability flags, for example `T.C`. */
+  /** The capability flags as ffmpeg prints them: two characters on ffmpeg 8.1.2 (`T.`), three on versions with the command flag. */
   threading: string;
   /** Pad types, for example `A->A`. */
   io: string;
@@ -25,14 +25,15 @@ export interface CodecInfo {
 }
 
 /**
- * Parse `ffmpeg -filters`. Differences from the Python reference: any capability flags are accepted (Python
- * matched only `T`, `S` and `.`, so it dropped filters with the command flag `C`), and the legend lines of the
- * header are skipped because a line must carry pad types such as `A->A` to count.
+ * Parse `ffmpeg -filters`. Differences from the Python reference: two or three capability flags are accepted
+ * (ffmpeg 8.1.2 prints two, and Python's pattern needed exactly three of `T`, `S` and `.`, so it listed no
+ * filter at all there), and the legend lines of the header are skipped because a line must carry pad types such
+ * as `A->A` or `AA->A` to count.
  */
 export function parseFilters(text: string): FilterInfo[] {
   const filters: FilterInfo[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const match = /^\s*([A-Z.]{3})\s+(\S+)\s+([ANV|]+->[ANV|]+)\s+(.*)$/.exec(line);
+    const match = /^\s*([A-Z.]{2,3})\s+(\S+)\s+([ANV|]+->[ANV|]+)\s+(.*)$/.exec(line);
     if (!match) continue;
     const [, threading, name, io, description] = match;
     filters.push({ name: name as string, description: (description as string).trim(), threading: threading as string, io: io as string });

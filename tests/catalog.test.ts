@@ -5,16 +5,16 @@ import { filterHelp, listCodecs, listFilters, parseCodecs, parseFilters } from "
 const FILTERS = `Filters:
   T.. = Timeline support
   .S. = Slice threading
-  ..C = Command support
   A = Audio input/output
   V = Video input/output
   N = Dynamic number and/or type of input/output
   | = Source or sink filter
- ... abench            A->A       Benchmark part of a filtergraph.
- T.C volume            A->A       Change input volume.
- .S. scale             V->V       Scale the input video size and/or convert the image format.
- ... anullsrc          |->A       Null audio source, return empty audio frames.
- ... concat            N->N       Concatenate audio and video streams.
+ TS aap               AA->A      Apply Affine Projection algorithm to first audio stream.
+ .. abench            A->A       Benchmark part of a filtergraph.
+ T. volume            A->A       Change input volume.
+ .S scale             V->V       Scale the input video size and/or convert the image format.
+ .. anullsrc          |->A       Null audio source, return empty audio frames.
+ .. concat            N->N       Concatenate audio and video streams.
 `;
 
 const CODECS = `Codecs:
@@ -34,11 +34,11 @@ const CODECS = `Codecs:
 `;
 
 describe("catalog parsing", () => {
-  it("reads filters, including the command flag, and skips the legend", () => {
+  it("reads filters with two-character flags and AA->A pads, and skips the legend", () => {
     const filters = parseFilters(FILTERS);
-    expect(filters.map((f) => f.name)).toEqual(["abench", "volume", "scale", "anullsrc", "concat"]);
-    expect(filters[1]).toEqual({ name: "volume", threading: "T.C", io: "A->A", description: "Change input volume." });
-    expect(filters[3]?.io).toBe("|->A");
+    expect(filters.map((f) => f.name)).toEqual(["aap", "abench", "volume", "scale", "anullsrc", "concat"]);
+    expect(filters[2]).toEqual({ name: "volume", threading: "T.", io: "A->A", description: "Change input volume." });
+    expect(filters[4]?.io).toBe("|->A");
   });
   it("reads codecs with kind and direction, and skips the legend", () => {
     const codecs = parseCodecs(CODECS);
@@ -53,7 +53,7 @@ describe("catalog parsing", () => {
 describe("catalog against a stub ffmpeg", () => {
   const stub = (text: string): { cmd: string[] } => ({ cmd: [process.execPath, "-e", `process.stdout.write(${JSON.stringify(text)})`, "--"] });
   it("lists filters and codecs from the command's output", async () => {
-    expect((await listFilters(stub(FILTERS))).length).toBe(5);
+    expect((await listFilters(stub(FILTERS))).length).toBe(6);
     expect((await listCodecs(stub(CODECS))).length).toBe(5);
   });
   it("returns help text, and refuses a name that is not a filter name", async () => {
