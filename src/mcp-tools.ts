@@ -33,7 +33,7 @@ function tool<S extends z.ZodRawShape>(
   handler: (input: z.output<z.ZodObject<S>>) => Promise<unknown>,
 ): McpTool {
   const schema = z.object(inputShape);
-  return { name, description, inputShape, handler: (input) => handler(schema.parse(input)) };
+  return { name, description, inputShape, handler: async (input) => handler(schema.parse(input)) };
 }
 
 export const MCP_TOOLS: McpTool[] = [
