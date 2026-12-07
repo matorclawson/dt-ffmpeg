@@ -98,3 +98,4 @@ export function readVersion(): string {
 }
 
 export const version: string = readVersion();
+export { framemd5, pcmPipeOut, type Framemd5Options, type PcmPipeOutOptions } from "./studio-recipes.js";
