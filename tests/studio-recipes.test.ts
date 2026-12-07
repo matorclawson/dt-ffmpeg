@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GraphError, ambientBed, framemd5, getArgs, mixOneShots, pcmPipeOut } from "../src/index.js";
+import { GraphError, ambientBed, duckedMix, framemd5, getArgs, mixOneShots, pcmPipeOut } from "../src/index.js";
 
 describe("studio recipes (snapshot argv, no Python counterpart)", () => {
   it("framemd5 hashes the first video stream to stdout", () => {
@@ -45,5 +45,12 @@ describe("studio recipes (snapshot argv, no Python counterpart)", () => {
     expect(args).toContain("duration=first");
     expect(() => mixOneShots("b", [], "o")).toThrow(GraphError);
     expect(() => mixOneShots("b", [{ path: "x", delayMs: -1 }], "o")).toThrow(GraphError);
+  });
+  it("duckedMix feeds the background through asendcmd with the command file", () => {
+    const args = getArgs(duckedMix("v.wav", "b.wav", "/w/duck.cmd", "o.mp3")).join(" ");
+    expect(args).toContain("asendcmd=f=/w/duck.cmd");
+    expect(args).toContain("eval=frame");
+    expect(args).toContain("duration=longest");
+    expect(() => duckedMix("v", "b", "", "o")).toThrow(GraphError);
   });
 });

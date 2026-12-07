@@ -73,3 +73,11 @@ export function mixOneShots(base: string, shots: OneShot[], dst: string): Graph 
   const mix = filterStreams(streams, "amix", [], { inputs: streams.length, duration: "first", dropout_transition: 0 });
   return output([mix], dst, { "c:a": "libmp3lame", "q:a": 4 }).overwrite("always").build();
 }
+
+/** Duck a background track under a voice track. The volume changes come from a `sendcmd` file the caller wrote. */
+export function duckedMix(voice: string, background: string, commandFile: string, dst: string): Graph {
+  if (commandFile === "") throw new GraphError("commandFile must not be empty");
+  const bgm = input(background).audio.filter("asendcmd", [], { f: commandFile }).filter("volume", [1.0], { eval: "frame" });
+  const mix = filterStreams([input(voice).audio, bgm], "amix", [], { inputs: 2, duration: "longest", dropout_transition: 0 });
+  return output([mix], dst, { "c:a": "libmp3lame", "q:a": 4 }).overwrite("always").build();
+}

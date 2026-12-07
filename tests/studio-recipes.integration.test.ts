@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ambientBed, framemd5, input, mixOneShots, pcmPipeOut } from "../src/index.js";
+import { ambientBed, duckedMix, framemd5, input, mixOneShots, pcmPipeOut } from "../src/index.js";
 import { run } from "../src/run.js";
 
 /** Studio recipes against the pinned ffmpeg 8.1.2. Runs only when DT_FFMPEG_INTEGRATION=1 (the ENG-UK gate). */
@@ -71,6 +71,16 @@ describe.skipIf(!enabled)("studio recipes against ffmpeg 8.1.2", () => {
     const shot = await tone("shot", 0.5, 990);
     const dst = join(dir, "shots.mp3");
     await run(mixOneShots(base, [{ path: shot, delayMs: 1000, volume: 0.8 }], dst));
+    expect(Math.abs(duration(dst) - 3)).toBeLessThan(0.3);
+  });
+
+  it("duckedMix runs a sendcmd file and keeps the longer length", { timeout: 120_000 }, async () => {
+    const voice = await tone("duckvoice", 2, 330);
+    const bgm = await tone("duckbgm", 3, 110);
+    const cmd = join(dir, "duck.cmd");
+    writeFileSync(cmd, "0.5 volume volume 0.2;\n1.5 volume volume 1.0;\n");
+    const dst = join(dir, "ducked.mp3");
+    await run(duckedMix(voice, bgm, cmd, dst));
     expect(Math.abs(duration(dst) - 3)).toBeLessThan(0.3);
   });
 });
