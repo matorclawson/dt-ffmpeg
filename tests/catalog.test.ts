@@ -51,7 +51,7 @@ describe("catalog parsing", () => {
 });
 
 describe("catalog against a stub ffmpeg", () => {
-  const stub = (text: string): { cmd: string[] } => ({ cmd: [process.execPath, "-e", `process.stdout.write(${JSON.stringify(text)})`] });
+  const stub = (text: string): { cmd: string[] } => ({ cmd: [process.execPath, "-e", `process.stdout.write(${JSON.stringify(text)})`, "--"] });
   it("lists filters and codecs from the command's output", async () => {
     expect((await listFilters(stub(FILTERS))).length).toBe(5);
     expect((await listCodecs(stub(CODECS))).length).toBe(5);
