@@ -123,8 +123,7 @@ describe.skipIf(!enabled)("loudness against ffmpeg 8.1.2", () => {
 
   // Outcomes of ffmpeg 8.1.2 as recorded on ENG-UK (6 Dec 2026, gate dtff-phase4e) and pinned (SOW section 6.3).
   // peaklimited and wide-lra pass; click misses the loudness window in the verify step (the transient makes the
-  // dynamic pass settle at -17.55 LUFS) and fails cleanly with its numbers. No fixture reaches the LRA-drop
-  // check on this version; that check is covered by the stub-ffmpeg unit tests.
+  // dynamic pass settle at -17.55 LUFS) and fails cleanly with its numbers. The LRA-drop check has its own row below.
   const characterise: [string, "pass" | "integrated", () => Promise<string>][] = [
     ["peaklimited", "pass", () => noiseAt("peaklimited", -20, (s) => s.filter("volume", [], { volume: "18dB", enable: "between(t,5,5.05)" }))],
     ["click", "integrated", () => noiseAt("click", -34, (s) => s.filter("volume", [], { volume: "40dB", enable: "between(t,5,5.05)" }))],
@@ -151,6 +150,33 @@ describe.skipIf(!enabled)("loudness against ffmpeg 8.1.2", () => {
       expect(report.passed).toBe(true);
       expect(report.after?.truePeak).toBeLessThanOrEqual(-1.0);
     }
+  });
+
+  // A fixture that trips the LRA-drop check on 8.1.2 (found 7 Dec 2026): 30 s of pink noise switching every
+  // 4 s between full level and -15 dB. loudnorm needs about 25 dB and runs dynamic; the range drops from 14.6 to
+  // 11.2 LU while the loudness lands in the window, so the job fails on lraDrop alone.
+  it("fails a wide-range clip that loudnorm squashes by more than 2 LU, with no output", { timeout: 240_000 }, async () => {
+    const src = join(dir, "squash.wav");
+    await run(
+      input("anoisesrc=color=pink:seed=7:sample_rate=48000:amplitude=0.1", { f: "lavfi", t: 30 })
+        .audio.filter("volume", ["-6dB"])
+        .filter("volume", ["if(lt(mod(t,8),4),1,0.17783)"], { eval: "frame" })
+        .output(src, { ar: 48000, "c:a": "pcm_s16le" })
+        .overwrite("always")
+        .build(),
+    );
+    const before = listing();
+    const result = await job(src, "squash");
+    expect(result).toBeInstanceOf(LoudnessJobError);
+    const report = (result as LoudnessJobError).report;
+    record("squash", report);
+    expect(report.failedAt).toBe("verify");
+    expect(report.failure?.check).toBe("lraDrop");
+    expect(report.failure?.values["lraDrop"]).toBeGreaterThan(2);
+    expect(report.after?.integrated).toBeGreaterThan(-16.5);
+    expect(report.after?.integrated).toBeLessThan(-15.5);
+    expect(existsSync(join(dir, "squash.m4a"))).toBe(false);
+    expect(listing()).toEqual([...before, "squash.report.json"].sort());
   });
 
   it("refuses a report path that is the output through a symlink, before writing anything", async () => {
