@@ -1,10 +1,10 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { BinaryNotFoundError, cacheDir, doctor, resolveBinaries, resolveBinary } from "../src/index.js";
+import { BinaryNotFoundError, doctor, resolveBinaries, resolveBinary } from "../src/index.js";
+import { scratchDir } from "./helpers/scratch.js";
 
 let root: string;
 
@@ -17,28 +17,11 @@ function exe(dir: string, name: string, mode = 0o755): string {
 }
 
 function options(env: NodeJS.ProcessEnv) {
-  return { env, platform: "linux" as const, home: join(root, "home") };
+  return { env, platform: "linux" as const };
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "dt-ffmpeg-bins-"));
-});
-
-describe("cacheDir", () => {
-  it("uses XDG_CACHE_HOME, then LOCALAPPDATA on Windows, then ~/.cache", () => {
-    expect(cacheDir({ env: { XDG_CACHE_HOME: "/x" }, platform: "linux", home: "/h" })).toBe("/x/dt-ffmpeg");
-    expect(cacheDir({ env: { LOCALAPPDATA: "/l" }, platform: "win32", home: "/h" })).toBe("/l/dt-ffmpeg");
-    expect(cacheDir({ env: {}, platform: "win32", home: "/h" })).toBe("/h/AppData/Local/dt-ffmpeg");
-    expect(cacheDir({ env: {}, platform: "linux", home: "/h" })).toBe("/h/.cache/dt-ffmpeg");
-  });
-
-  it("does not create the directory, also when resolving fails", () => {
-    const home = join(root, "home");
-    mkdirSync(home);
-    const dir = cacheDir({ env: {}, platform: "linux", home });
-    expect(() => resolveBinaries({ env: { PATH: "" }, platform: "linux", home })).toThrow(BinaryNotFoundError);
-    expect(existsSync(dir)).toBe(false);
-  });
+  root = scratchDir("dt-ffmpeg-bins-");
 });
 
 describe("resolveBinaries", () => {
@@ -83,12 +66,14 @@ describe("resolveBinaries", () => {
     expect(() => resolveBinaries(options({ PATH: join(root, "bin") }))).toThrow(BinaryNotFoundError);
   });
 
-  it("falls back to the cache directory and reports cache", () => {
-    const cache = join(root, "cache");
-    const ffmpeg = exe(join(cache, "dt-ffmpeg"), "ffmpeg");
-    const ffprobe = exe(join(cache, "dt-ffmpeg"), "ffprobe");
-    const info = resolveBinaries(options({ XDG_CACHE_HOME: cache, PATH: "" }));
-    expect(info).toEqual({ ffmpeg, ffprobe, source: "cache", license: null });
+  it("does not look in a cache folder in the user's home", () => {
+    const home = join(root, "home");
+    for (const dir of [join(root, "xdg", "dt-ffmpeg"), join(home, ".cache", "dt-ffmpeg")]) {
+      exe(dir, "ffmpeg");
+      exe(dir, "ffprobe");
+    }
+    const env = { PATH: "", HOME: home, XDG_CACHE_HOME: join(root, "xdg") };
+    expect(() => resolveBinaries(options(env))).toThrow(BinaryNotFoundError);
   });
 
   it("names ffprobe when only ffmpeg exists (Python returned ffmpeg for ffprobe)", () => {
@@ -100,7 +85,7 @@ describe("resolveBinaries", () => {
 
   it("names ffmpeg first when both are missing, and carries it in argv", () => {
     try {
-      resolveBinaries(options({ PATH: "", XDG_CACHE_HOME: join(root, "empty") }));
+      resolveBinaries(options({ PATH: "" }));
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(BinaryNotFoundError);
@@ -112,7 +97,7 @@ describe("resolveBinaries", () => {
   it("ignores empty PATH entries", () => {
     exe(root, "ffmpeg");
     exe(root, "ffprobe");
-    expect(() => resolveBinaries({ env: { PATH: ":" }, platform: "linux", home: join(root, "h") })).toThrow(
+    expect(() => resolveBinaries({ env: { PATH: ":" }, platform: "linux" })).toThrow(
       BinaryNotFoundError,
     );
   });
@@ -121,7 +106,7 @@ describe("resolveBinaries", () => {
     const dir = join(root, "win");
     const ffmpeg = exe(dir, "ffmpeg.exe");
     const ffprobe = exe(dir, "ffprobe.exe");
-    const info = resolveBinaries({ env: { PATH: dir }, platform: "win32", home: join(root, "h") });
+    const info = resolveBinaries({ env: { PATH: dir }, platform: "win32" });
     expect(info).toMatchObject({ ffmpeg, ffprobe, source: "path" });
   });
 });
@@ -136,24 +121,22 @@ describe("doctor", () => {
   });
 
   it("returns ok false with an error string instead of throwing", () => {
-    const report = doctor(options({ PATH: "", XDG_CACHE_HOME: join(root, "empty") }));
+    const report = doctor(options({ PATH: "" }));
     expect(report).toEqual({ ok: false, error: expect.stringMatching(/^ffmpeg not found/) });
   });
 });
 
 describe("resolveBinary", () => {
   it("returns the variable, then PATH, then the bare name when the executable is missing", () => {
-    const home = join(root, "home");
     const viaVariable = exe(join(root, "v"), "ffmpeg");
-    expect(resolveBinary("ffmpeg", { ...options({ FFMPEG_BINARY: viaVariable, PATH: "" }), home })).toBe(viaVariable);
+    expect(resolveBinary("ffmpeg", options({ FFMPEG_BINARY: viaVariable, PATH: "" }))).toBe(viaVariable);
     const viaPath = exe(join(root, "bin"), "ffprobe");
-    expect(resolveBinary("ffprobe", { ...options({ PATH: join(root, "bin") }), home })).toBe(viaPath);
-    expect(resolveBinary("ffmpeg", { ...options({ PATH: "" }), home })).toBe("ffmpeg");
+    expect(resolveBinary("ffprobe", options({ PATH: join(root, "bin") }))).toBe(viaPath);
+    expect(resolveBinary("ffmpeg", options({ PATH: "" }))).toBe("ffmpeg");
   });
   it("does not need the other executable to exist", () => {
-    const home = join(root, "home");
     const only = exe(join(root, "only"), "ffmpeg");
-    expect(resolveBinary("ffmpeg", { ...options({ PATH: join(root, "only") }), home })).toBe(only);
-    expect(() => resolveBinaries({ ...options({ PATH: join(root, "only") }), home })).toThrow(BinaryNotFoundError);
+    expect(resolveBinary("ffmpeg", options({ PATH: join(root, "only") }))).toBe(only);
+    expect(() => resolveBinaries(options({ PATH: join(root, "only") }))).toThrow(BinaryNotFoundError);
   });
 });

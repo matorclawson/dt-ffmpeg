@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { scratchDir } from "./helpers/scratch.js";
 
 import { LoudnessJobError, MEASURED_GAIN_DEFAULTS, measuredGain, planGain } from "../src/index.js";
 
@@ -44,7 +44,7 @@ const block = (i: string, tp: string): string =>
   `{\n\t"input_i" : "${i}",\n\t"input_tp" : "${tp}",\n\t"input_lra" : "4.00",\n\t"input_thresh" : "-30",\n\t"target_offset" : "0.0"\n}\n`;
 
 describe("measuredGain (stub ffmpeg)", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dtff-mg-"));
+  const dir = scratchDir("dtff-mg-");
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
   const stub = join(dir, "stub.mjs");
   const cfg = join(dir, "cfg.json");

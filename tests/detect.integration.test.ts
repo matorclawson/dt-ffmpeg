@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { scratchDir } from "./helpers/scratch.js";
 
 import { detectBlack, detectSilence, input } from "../src/index.js";
 import { run } from "../src/run.js";
@@ -9,7 +9,7 @@ import { run } from "../src/run.js";
 const enabled = process.env["DT_FFMPEG_INTEGRATION"] === "1";
 
 describe.skipIf(!enabled)("detection against ffmpeg 8.1.2", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dtff-detect-"));
+  const dir = scratchDir("dtff-detect-");
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   it("finds the silent middle of a tone", { timeout: 120_000 }, async () => {

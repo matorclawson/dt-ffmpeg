@@ -1,8 +1,8 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { scratchDir } from "./helpers/scratch.js";
 
 import { input } from "../src/index.js";
 import {
@@ -16,7 +16,7 @@ import {
 } from "../src/run.js";
 
 const fake = [process.execPath, fileURLToPath(new URL("./fixtures/fake-process.mjs", import.meta.url))];
-const work = mkdtempSync(join(tmpdir(), "dt-ffmpeg-test-"));
+const work = scratchDir("dt-ffmpeg-test-");
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
 const graph = input("in.mp4").output("out.mp4").build();

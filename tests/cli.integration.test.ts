@@ -1,7 +1,7 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { scratchDir } from "./helpers/scratch.js";
 
 import { cli } from "../src/cli.js";
 import { input } from "../src/fluent.js";
@@ -11,7 +11,7 @@ import { run } from "../src/run.js";
 const enabled = process.env["DT_FFMPEG_INTEGRATION"] === "1";
 
 describe.skipIf(!enabled)("cli against ffmpeg 8.1.2", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dtff-cli-"));
+  const dir = scratchDir("dtff-cli-");
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   async function call(args: string[], stdin = ""): Promise<{ code: number; text: string }> {

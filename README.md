@@ -17,7 +17,7 @@ dt-ffmpeg gives one media job one portable representation: build a graph with th
 ## Requirements
 
 - Node.js 24.12 or newer
-- `ffmpeg` and `ffprobe`. Lookup order for each: `FFMPEG_BINARY` / `FFPROBE_BINARY` (when it names an executable file), then `PATH`, then `<cache>/dt-ffmpeg` (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%` or `~/.cache`). `dt-ffmpeg doctor` shows what was found.
+- `ffmpeg` and `ffprobe`. Lookup order for each: `FFMPEG_BINARY` / `FFPROBE_BINARY` (when it names an executable file), then `PATH`. Nothing in your home folder is searched; if your binaries live elsewhere, set the variables. `dt-ffmpeg doctor` shows what was found.
 
 The integration suite is pinned to ffmpeg 8.1.2.
 

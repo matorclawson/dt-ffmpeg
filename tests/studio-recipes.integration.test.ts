@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { scratchDir } from "./helpers/scratch.js";
 
 import { ambientBed, duckedMix, framemd5, input, mixOneShots, pcmPipeOut } from "../src/index.js";
 import { run } from "../src/run.js";
@@ -12,7 +12,7 @@ import { PINNED_TOKEN, versionToken } from "./helpers/ffmpeg-version.js";
 const enabled = process.env["DT_FFMPEG_INTEGRATION"] === "1";
 
 describe.skipIf(!enabled)("studio recipes against ffmpeg 8.1.2", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dtff-studio-"));
+  const dir = scratchDir("dtff-studio-");
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   const duration = (path: string): number =>

@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 
 export {
-  cacheDir,
   doctor,
   resolveBinaries,
   resolveBinary,

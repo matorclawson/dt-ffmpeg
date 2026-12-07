@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { scratchDir } from "./helpers/scratch.js";
 
 import {
   input,
@@ -24,7 +24,7 @@ const enabled = process.env["DT_FFMPEG_INTEGRATION"] === "1";
 const evidenceDir = process.env["DT_EVIDENCE_DIR"];
 
 describe.skipIf(!enabled)("loudness against ffmpeg 8.1.2", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dtff-int-"));
+  const dir = scratchDir("dtff-int-");
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   const record = (name: string, value: unknown): void => {

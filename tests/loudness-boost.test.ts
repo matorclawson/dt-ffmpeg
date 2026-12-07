@@ -1,13 +1,13 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { scratchDir } from "./helpers/scratch.js";
 
 import { LoudnessJobError, loudnessBoost, type LoudnessReport } from "../src/index.js";
 
 const json = (o: Record<string, string>): string => `{\n${Object.entries(o).map(([k, v]) => `\t"${k}" : "${v}"`).join(",\n")}\n}\n`;
 
-const dir = mkdtempSync(join(tmpdir(), "dtff-boost-"));
+const dir = scratchDir("dtff-boost-");
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const stub = join(dir, "stub.mjs");
 const cfg = join(dir, "cfg.json");

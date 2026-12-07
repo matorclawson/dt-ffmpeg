@@ -1,11 +1,10 @@
 import { accessSync, constants, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 
 import { BinaryNotFoundError } from "./errors.js";
 
 /** Where the executables came from. */
-export type BinarySource = "env" | "path" | "cache";
+export type BinarySource = "env" | "path";
 
 export interface BinaryInfo {
   ffmpeg: string;
@@ -19,27 +18,6 @@ export interface BinaryInfo {
 export interface ResolveOptions {
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
-  /** The user's home directory (for the cache location). */
-  home?: string;
-}
-
-const CACHE_DIR_NAME = "dt-ffmpeg";
-
-/**
- * The directory searched after `PATH`: `$XDG_CACHE_HOME/dt-ffmpeg`, `%LOCALAPPDATA%\dt-ffmpeg` on Windows,
- * otherwise `~/.cache/dt-ffmpeg`. It is only read, never created, and nothing in this package writes to it:
- * it holds binaries the user placed there.
- */
-export function cacheDir(options: ResolveOptions = {}): string {
-  const env = options.env ?? process.env;
-  const platform = options.platform ?? process.platform;
-  const home = options.home ?? homedir();
-  const xdg = env["XDG_CACHE_HOME"];
-  if (xdg) return join(xdg, CACHE_DIR_NAME);
-  if (platform === "win32") {
-    return join(env["LOCALAPPDATA"] || join(home, "AppData", "Local"), CACHE_DIR_NAME);
-  }
-  return join(home, ".cache", CACHE_DIR_NAME);
 }
 
 function isExecutableFile(path: string, platform: NodeJS.Platform): boolean {
@@ -81,9 +59,9 @@ function notFound(name: string): BinaryNotFoundError {
 
 /**
  * Finds `ffmpeg` and `ffprobe`. For each, in order: the `FFMPEG_BINARY` / `FFPROBE_BINARY` variable (when it names
- * an executable file; a value that does not is ignored, as in the Python package), then `PATH`, then the cache
- * directory. `source` is `env` when either came from a variable, `cache` when either came from the cache, else
- * `path`. Nothing is downloaded.
+ * an executable file; a value that does not is ignored, as in the Python package), then `PATH`. `source` is `env`
+ * when either came from a variable, else `path`. Nothing is downloaded, and no folder in the user's home is read:
+ * a host that keeps its binaries elsewhere sets the variables.
  *
  * Differences from Python: both executables must be found (Python returned `ffmpeg` in place of a missing
  * `ffprobe`, which then failed on first use), an executable bit is required on POSIX, and the licence is not reported.
@@ -94,7 +72,7 @@ export function resolveBinaries(options: ResolveOptions = {}): BinaryInfo {
   const ffmpeg = findBinary("ffmpeg", options);
   const ffprobe = findBinary("ffprobe", options);
   const sources = [ffmpeg.source, ffprobe.source];
-  const source: BinarySource = sources.includes("env") ? "env" : sources.includes("cache") ? "cache" : "path";
+  const source: BinarySource = sources.includes("env") ? "env" : "path";
   return { ffmpeg: ffmpeg.path, ffprobe: ffprobe.path, source, license: null };
 }
 
@@ -105,11 +83,6 @@ function findBinary(name: "ffmpeg" | "ffprobe", options: ResolveOptions): { path
   if (fromVariable) return { path: fromVariable, source: "env" };
   const found = onPath(name, env, platform);
   if (found) return { path: found, source: "path" };
-  const cache = cacheDir(options);
-  for (const candidate of candidates(name, platform)) {
-    const full = join(cache, candidate);
-    if (isExecutableFile(full, platform)) return { path: full, source: "cache" };
-  }
   throw notFound(name);
 }
 

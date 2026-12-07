@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { scratchDir } from "./helpers/scratch.js";
 
 import {
   LoudnessError,
@@ -60,7 +60,7 @@ describe("loudnorm node", () => {
 });
 
 describe("measureLoudness (stub ffmpeg)", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dtff-loud-"));
+  const dir = scratchDir("dtff-loud-");
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
   const stub = join(dir, "stub.mjs");
   const log = join(dir, "argv.json");
