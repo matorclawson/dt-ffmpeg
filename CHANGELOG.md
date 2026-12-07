@@ -32,6 +32,10 @@ While the project is below 1.0, minor releases may include breaking API changes.
 - The Python package moved unchanged to `reference/python/` from the closed PR 6 head `211d45bf428c35c66fbf595fe48278ea7ff55b74` (see `reference/python/SOURCE-COMMIT`). It is frozen, is not built or published, and is excluded from `make verify`. It is removed once the TypeScript parity suite is green.
 - Removed the Python CI and PyPI publish workflows. No PyPI release will be made (ruling); the published `ffmpeg-zeo 0.1.0` stays as it is.
 
+### Fixed
+
+- The CLI never exits 0 after printing `ok: false`. `probe` refuses unreadable ffprobe output with `exitCode` 0, and the CLI returned that 0; it now exits 1 (and 1 for a process stopped without an exit code). `returncode` in the JSON keeps the real value.
+
 ## [0.1.0] - 2026-08-19
 
 ### Added

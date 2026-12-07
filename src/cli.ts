@@ -118,7 +118,9 @@ export async function cli(argv: string[], io: CliIo): Promise<number> {
   } catch (error) {
     if (error instanceof FFmpegError) {
       print({ ok: false, error: error.message, returncode: error.exitCode, stderr: error.stderr.toString("utf8").slice(-4000) });
-      return error.exitCode ?? 1;
+      // A failure never exits 0: probe refuses unreadable ffprobe output with exitCode 0, and a
+      // stopped process has none. `returncode` above keeps the real value.
+      return error.exitCode !== null && error.exitCode !== 0 ? error.exitCode : 1;
     }
     print({ ok: false, error: (error as Error).message });
     return 2;
