@@ -4,7 +4,7 @@ import { GraphError, framemd5, getArgs, pcmPipeOut } from "../src/index.js";
 
 describe("studio recipes (snapshot argv, no Python counterpart)", () => {
   it("framemd5 hashes the first video stream to stdout", () => {
-    const args = getArgs(framemd5("a.mp4"));
+    const args = getArgs(framemd5("a.mp4")).filter((a) => a !== "-y");
     expect(args).toContain("-i");
     expect(args).toContain("a.mp4");
     expect(args.join(" ")).toContain("-f framemd5");
@@ -16,7 +16,7 @@ describe("studio recipes (snapshot argv, no Python counterpart)", () => {
     expect(() => framemd5("a.mp4", { pixFmt: "" })).toThrow(GraphError);
   });
   it("pcmPipeOut writes mono 16 kHz f32le by default", () => {
-    const args = getArgs(pcmPipeOut("a.mp4")).join(" ");
+    const args = getArgs(pcmPipeOut("a.mp4")).filter((a) => a !== "-y").join(" ");
     expect(args).toContain("-ac 1");
     expect(args).toContain("-ar 16000");
     expect(args).toContain("-f f32le");
