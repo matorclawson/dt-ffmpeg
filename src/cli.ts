@@ -6,6 +6,7 @@ import { FFmpegError, GraphError } from "./errors.js";
 import { assertLocalFilenames } from "./filenames.js";
 import { parseGraph } from "./ir.js";
 import { doctor, resolveBinaries } from "./bins.js";
+import { filterHelp, listCodecs, listFilters } from "./catalog.js";
 import { probe } from "./probe.js";
 import { listRecipes, runRecipe } from "./recipes.js";
 import { run } from "./run.js";
@@ -22,7 +23,8 @@ const USAGE = `usage: dt-ffmpeg <command> [args]
   run [graph.json|-]              run a graph (local filenames only)
   probe <file>                    ffprobe summary as JSON
   recipe <name> [key=value ...]   run a named recipe
-  catalog recipes                 list recipe names
+  catalog recipes|filters|codecs  list recipe names, ffmpeg filters or codecs
+  filter-help <name>              ffmpeg's help text for one filter
   doctor                          where ffmpeg and ffprobe were found
   version                         package and binary versions
 `;
@@ -80,8 +82,16 @@ export async function cli(argv: string[], io: CliIo): Promise<number> {
         return 0;
       }
       case "catalog": {
-        if (rest[0] !== "recipes") throw new GraphError("catalog supports: recipes");
-        print(listRecipes());
+        if (rest[0] === "filters") print(await listFilters());
+        else if (rest[0] === "codecs") print(await listCodecs());
+        else if (rest[0] === "recipes") print(listRecipes());
+        else throw new GraphError("catalog supports: recipes, filters, codecs");
+        return 0;
+      }
+      case "filter-help": {
+        const name = rest[0];
+        if (name === undefined) throw new GraphError("filter-help needs a filter name");
+        io.out(await filterHelp(name));
         return 0;
       }
       case "doctor": {
