@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GraphError, framemd5, getArgs, pcmPipeOut } from "../src/index.js";
+import { GraphError, ambientBed, framemd5, getArgs, mixOneShots, pcmPipeOut } from "../src/index.js";
 
 describe("studio recipes (snapshot argv, no Python counterpart)", () => {
   it("framemd5 hashes the first video stream to stdout", () => {
@@ -25,5 +25,25 @@ describe("studio recipes (snapshot argv, no Python counterpart)", () => {
   it("pcmPipeOut refuses bad numbers", () => {
     expect(() => pcmPipeOut("a.mp4", { sampleRate: 0 })).toThrow(GraphError);
     expect(() => pcmPipeOut("a.mp4", { channels: 1.5 })).toThrow(GraphError);
+  });
+  it("ambientBed loops the second input and mixes to the length of the first", () => {
+    const args = getArgs(ambientBed("m.wav", "a.wav", "o.mp3", { volume: 0.3 })).join(" ");
+    expect(args).toContain("-stream_loop -1 -i a.wav");
+    expect(args).toContain("volume=0.3");
+    expect(args).toContain("amix=");
+    expect(args).toContain("duration=first");
+    expect(args).toContain("-shortest");
+    expect(args).toContain("-c:a libmp3lame");
+    expect(args).toContain("-q:a 4");
+    expect(() => ambientBed("m", "a", "o", { volume: 0 })).toThrow(GraphError);
+  });
+  it("mixOneShots delays and mixes N shots over the base", () => {
+    const args = getArgs(mixOneShots("b.wav", [{ path: "x.wav", delayMs: 1500 }, { path: "y.wav", delayMs: 0, volume: 0.5 }], "o.mp3")).join(" ");
+    expect(args).toContain("adelay=1500|1500");
+    expect(args).toContain("adelay=0|0");
+    expect(args).toContain("inputs=3");
+    expect(args).toContain("duration=first");
+    expect(() => mixOneShots("b", [], "o")).toThrow(GraphError);
+    expect(() => mixOneShots("b", [{ path: "x", delayMs: -1 }], "o")).toThrow(GraphError);
   });
 });
