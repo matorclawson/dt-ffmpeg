@@ -1,321 +1,111 @@
-> **Status (26 Nov 2026): rewrite in progress.** dt-ffmpeg is moving from Python to TypeScript (decision of 23 Nov 2026). The TypeScript package is at phase 0 (scaffold only). The text below describes the Python `ffmpeg-zeo 0.1.0`, which is frozen in `reference/python/` and published on PyPI as before.
+# dt-ffmpeg
 
-# ffmpeg-zeo
+Typed, tested ffmpeg filter graphs for TypeScript applications, scripts and coding agents.
 
-[![PyPI](https://img.shields.io/pypi/v/ffmpeg-zeo)](https://pypi.org/project/ffmpeg-zeo/)
-[![Python](https://img.shields.io/pypi/pyversions/ffmpeg-zeo)](https://pypi.org/project/ffmpeg-zeo/)
-[![CI](https://github.com/zeroemployeeorg/ffmpeg-zeo/actions/workflows/ci.yml/badge.svg)](https://github.com/zeroemployeeorg/ffmpeg-zeo/actions/workflows/ci.yml)
-[![License](https://img.shields.io/pypi/l/ffmpeg-zeo)](LICENSE)
+> **Status:** the TypeScript rewrite is feature-complete for its first release but not yet released; nothing is published to npm. The Python package `ffmpeg-zeo 0.1.0` it replaces is frozen in [`reference/python/`](reference/python/) and stays on PyPI unchanged; see the last section.
 
-Typed FFmpeg filter graphs for Python applications, command-line automation,
-and coding agents.
+dt-ffmpeg gives one media job one portable representation: build a graph with the fluent API or as JSON, inspect the exact argv, then run it from TypeScript, the CLI or an MCP client.
 
-`ffmpeg-zeo` gives the same media job one portable representation: build a
-graph with a fluent Python API or a Pydantic model, inspect the generated
-command, serialize it as JSON, and run it through Python, the CLI, or MCP. It
-is inspired by
-[ffmpeg-python](https://github.com/kkroening/ffmpeg-python)'s graph compiler
-and [pyffmpeg](https://github.com/deuteronomy-works/pyffmpeg)'s approachable
-setup, but is a new library rather than a drop-in fork.
-
-## Why ffmpeg-zeo?
-
-- Typed, validated graph IR built on Pydantic
-- Fluent graphs with stream selectors, fan-out, multi-input filters, and
-  automatic `split` / `asplit` insertion
-- Synchronous and asynchronous execution
-- Typed `ffprobe` results with useful media properties
-- Reusable recipes for common conversions
-- JSON-first CLI designed for scripts and agents
-- Optional stdio MCP server for Cursor and Claude Code
-- Live filter and codec discovery from the FFmpeg installed on your machine
-- No FFmpeg binary bundled in the Python wheel
+- Graph IR validated with zod; JSON in and out
+- Fluent graphs with stream selectors, filter pads, multi-input filters and automatic `split` / `asplit`
+- `run` with stdin/stdout pipes, live progress, timeouts and `AbortSignal`; typed `probe`
+- Recipes, including a measured loudness step that checks its own result
+- JSON-first CLI and a stdio MCP server with no extra dependency
+- Filter and codec lists read from the ffmpeg you actually have
+- No ffmpeg binary bundled, nothing downloaded
 
 ## Requirements
 
-- Python 3.12 or newer
-- `ffmpeg` and `ffprobe`
+- Node.js 24.12 or newer
+- `ffmpeg` and `ffprobe`. Lookup order for each: `FFMPEG_BINARY` / `FFPROBE_BINARY` (when it names an executable file), then `PATH`, then `<cache>/dt-ffmpeg` (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%` or `~/.cache`). `dt-ffmpeg doctor` shows what was found.
 
-Binary discovery checks `FFMPEG_BINARY` / `FFPROBE_BINARY`, then `PATH`, then
-the ffmpeg-zeo cache. Linux x86_64/aarch64 and Windows x86_64 users can
-explicitly download BtbN LGPL essentials builds:
-
-```bash
-ffmpeg-zeo doctor --download
-```
-
-macOS users should install FFmpeg through a system package manager, for
-example `brew install ffmpeg`; automatic download is not available on macOS.
-Run `ffmpeg-zeo doctor` to verify the active binaries.
-
-## Installation
-
-```bash
-uv add ffmpeg-zeo
-# or
-python -m pip install ffmpeg-zeo
-```
-
-Install the optional MCP server with:
-
-```bash
-uv add "ffmpeg-zeo[mcp]"
-# or
-python -m pip install "ffmpeg-zeo[mcp]"
-```
-
-The Python import is always:
-
-```python
-import ffmpeg_zeo
-```
+The integration suite is pinned to ffmpeg 8.1.2.
 
 ## Quick start
 
-Probe first, use a recipe when one fits, and compile custom graphs before
-running them:
+```ts
+import { compile, input } from "dt-ffmpeg";
+import { probe } from "dt-ffmpeg/probe";
+import { run } from "dt-ffmpeg/run";
 
-```python
-import ffmpeg_zeo
+const info = await probe("input.mp4");
 
-info = ffmpeg_zeo.probe("input.mp4")
-print(info.duration_seconds, info.width, info.height, info.video_codec)
+const graph = input("input.mp4")
+  .video.filter("scale", [1280, -2])
+  .output("output.mp4", { "c:v": "libx264", crf: 23 })
+  .overwrite("always")
+  .build();
 
-graph = ffmpeg_zeo.convert("input.mp4", "output.mp3")
-print(ffmpeg_zeo.compile_graph(graph))
-
-result = ffmpeg_zeo.run(graph)
-print(result.returncode)
+console.log(compile(graph)); // ["ffmpeg", "-i", "input.mp4", ...] — review before running
+await run(graph);
 ```
 
-## Fluent Python graphs
-
-Build a custom graph and inspect the exact argv before execution:
-
-```python
-from ffmpeg_zeo import input
-
-job = (
-    input("input.mp4")
-    .video
-    .filter("scale", 1280, -2)
-    .output("output.mp4", vcodec="libx264", crf=23, an=None)
-    .overwrite("always")
-)
-
-print(job.compile())
-result = job.run(capture_stderr=True)
-```
-
-Stream selectors use `.video`, `.audio`, `["v"]`, or `["a"]`. Multi-input
-filters merge their input graphs:
-
-```python
-from ffmpeg_zeo import input
-
-background = input("background.mp4").video
-logo = input("logo.png").video.filter("scale", 160, -1)
-
-(
-    background
-    .overlay(logo, x="W-w-24", y="H-h-24")
-    .output("branded.mp4", vcodec="libx264")
-    .overwrite("always")
-    .run()
-)
-```
-
-When one stream feeds multiple downstream nodes, the compiler inserts the
-required `split` or `asplit` filter automatically.
-
-### Async execution and progress
-
-```python
-import asyncio
-from ffmpeg_zeo import input
-
-async def main() -> None:
-    job = (
-        input("input.mp4")
-        .filter("scale", 1280, -2)
-        .output("output.mp4")
-        .overwrite("always")
-    )
-    result = await job.run_async(capture_stderr=True)
-    print(result.returncode)
-
-asyncio.run(main())
-```
-
-For progress callbacks, pass `on_progress=` to `ffmpeg_zeo.run()` or
-`ffmpeg_zeo.run_async()`. A `Progress` event exposes `frame`, `fps`,
-`out_time_seconds`, `total_size`, and `speed`.
-
-Failures raise `FFmpegError`, which includes the argv, return code, stdout,
-and stderr. Missing executables raise `BinaryNotFoundError`.
+`run` rejects with `FFmpegError` (argv, exit code, the end of stderr); a missing executable is `BinaryNotFoundError`. ffmpeg never prompts: stdin is closed unless you pass input, and the overwrite policy is always explicit.
 
 ## Recipes
 
-Recipes return a `Graph`; they do not hide compilation or execution.
+Recipes return a `Graph`; compiling and running stay in your hands.
 
-- `convert(src, dst, overwrite="always")`
-- `thumbnail(src, dst, time=1.0)`
-- `transcode_h264(src, dst, crf=23, preset="medium")`
-- `extract_audio(src, dst, codec="copy")`
-- `extract_cover(src, dst)`
-- `scale(src, dst, width=1280, height=-2)`
-- `clip(src, dst, start, end=None)`
-- `burn_subtitles(src, dst, subtitles)`
-- `concat_demuxer(paths, dst)`
+| Recipe | Notes |
+|---|---|
+| `convert`, `thumbnail`, `transcodeH264`, `extractAudio`, `extractCover`, `scale`, `clip`, `burnSubtitles`, `concatDemuxer` | the nine recipes of the Python package, with the same argv |
+| `framemd5`, `pcmPipeOut`, `ambientBed`, `mixOneShots`, `duckedMix` | studio audio and verification jobs |
+| `detectSilence`, `detectBlack` | ranges parsed from `silencedetect` / `blackdetect` |
 
-```python
-from ffmpeg_zeo import run
-from ffmpeg_zeo.recipes import thumbnail, transcode_h264
+`listRecipes()` and `runRecipe(name, args)` use the Python spellings (`transcode_h264`) for the CLI and MCP.
 
-run(thumbnail("input.mp4", "cover.jpg", time=5.0))
-run(transcode_h264("input.mov", "output.mp4", crf=20, preset="slow"))
-```
+### Loudness
 
-Discover recipe names with `ffmpeg-zeo catalog recipes`.
+- `loudnessBoost(src, dst, options)`: two-pass `loudnorm` to -16 LUFS integrated, true peak -1.5 dBTP, LRA 11; re-measures the output and fails unless it lands within 0.5 LU, at or under -1.0 dBTP, and without the loudness range dropping by more than 2 LU.
+- `measuredGain(src, dst, options)`: one constant `volume` gain to the target, kept under a true-peak ceiling, accepted down to a floor and refused below it; no limiter, compressor or dynamic processing.
+
+Both write the output to a temporary name and rename it only after the checks pass, never change the input, and return (or attach to the error) a JSON report with the measurements before and after.
 
 ## Graph JSON
 
-Every graph is a Pydantic model and can round-trip through JSON:
+A graph is plain data (`inputs`, `filters`, `outputs`, `global_args`, `overwrite`). `parseGraph` validates a document; `compile` turns it into argv without running anything. This is the boundary to review machine-written jobs at.
 
-```python
-from ffmpeg_zeo import Graph, input
-
-graph = (
-    input("input.mp4")
-    .filter("scale", 1280, -2)
-    .output("output.mp4", vcodec="libx264")
-    .overwrite("always")
-    .build()
-)
-
-payload = graph.model_dump_json(indent=2)
-restored = Graph.model_validate_json(payload)
-```
-
-The same document can be compiled without executing it:
-
-```bash
-ffmpeg-zeo compile graph.json
-ffmpeg-zeo run graph.json --json
-cat graph.json | ffmpeg-zeo compile -
-```
-
-A graph contains `inputs`, `filters`, `outputs`, `global_args`, and an
-optional overwrite policy (`always` or `never`). This stable JSON boundary is
-useful for reviewing agent-generated jobs before allowing execution.
+For graphs built from untrusted data, `assertLocalFilenames(graph)` refuses filenames that ffmpeg would read as an option or a protocol. It checks filenames only: filters that open files and formats that read further names are not examined.
 
 ## CLI
 
-The CLI emits structured JSON for automation:
-
 ```bash
-ffmpeg-zeo doctor
-ffmpeg-zeo probe input.mp4 --json
-ffmpeg-zeo convert input.mp4 output.mp3 --overwrite always
-ffmpeg-zeo compile graph.json
-ffmpeg-zeo run graph.json --json
-ffmpeg-zeo recipe thumbnail --params src=input.mp4 --params dst=cover.jpg
-ffmpeg-zeo catalog filters
-ffmpeg-zeo catalog codecs
-ffmpeg-zeo catalog recipes
-ffmpeg-zeo filter-help scale
-ffmpeg-zeo version
+dt-ffmpeg doctor
+dt-ffmpeg probe input.mp4
+dt-ffmpeg compile graph.json          # or - for stdin
+dt-ffmpeg run graph.json
+dt-ffmpeg recipe convert src=input.mov dst=output.mp4
+dt-ffmpeg catalog recipes|filters|codecs
+dt-ffmpeg filter-help volume
+dt-ffmpeg version
 ```
 
-Use `ffmpeg-zeo COMMAND --help` for complete command options. `compile` and
-`run` accept `-` to read a graph from stdin.
+Output is JSON. `run` and `recipe` apply `assertLocalFilenames` first.
 
-## MCP and coding agents
+## MCP
 
-After installing the `mcp` extra, start the stdio server with:
-
-```bash
-ffmpeg-zeo-mcp
-```
-
-Example MCP configuration:
+`dt-ffmpeg-mcp` is a stdio MCP server (newline-delimited JSON-RPC: `initialize`, `ping`, `tools/list`, `tools/call`) with the Python server's ten tools: `doctor`, `probe_file`, `compile_graph_json`, `run_graph`, `convert_file`, `list_ffmpeg_filters`, `list_ffmpeg_codecs`, `ffmpeg_filter_help`, `list_recipes`, `run_named_recipe`.
 
 ```json
-{
-  "mcpServers": {
-    "ffmpeg-zeo": {
-      "command": "ffmpeg-zeo-mcp"
-    }
-  }
-}
+{ "mcpServers": { "dt-ffmpeg": { "command": "dt-ffmpeg-mcp" } } }
 ```
 
-The server exposes tools to check binaries, probe files, compile and run Graph
-JSON, convert files, discover filters and codecs, inspect filter help, and
-list or run named recipes. It logs only to stderr so stdout remains a valid
-stdio protocol stream.
-
-Repository integrations are available in:
-
-- Cursor skill: [`.cursor/skills/ffmpeg-zeo/`](.cursor/skills/ffmpeg-zeo/)
-- Cursor MCP example: [`.cursor/mcp.json.example`](.cursor/mcp.json.example)
-- Claude Code plugin: [`plugin/ffmpeg-zeo/`](plugin/ffmpeg-zeo/)
-
-## Best practices
-
-1. Run `ffmpeg-zeo doctor` before processing media in a new environment.
-2. Probe input files; do not assume duration, dimensions, codecs, or streams.
-3. Prefer a named recipe for common jobs.
-4. For a custom graph, inspect `compile()` or use the CLI `compile` command
-   before execution.
-5. Discover available filters with `catalog filters` and inspect parameters
-   with `filter-help`; FFmpeg builds differ.
-6. Set overwrite behavior explicitly to `always` or `never`. ffmpeg-zeo never
-   opens an interactive overwrite prompt.
-7. Treat paths and filter expressions from untrusted users as untrusted input.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Python[PythonAPI] --> Graph[TypedGraphIR]
-    CLI[JSONCLI] --> Graph
-    MCP[MCPServer] --> Graph
-    Recipes[Recipes] --> Graph
-    Graph --> Compiler[Compiler]
-    Compiler --> Runner[SyncAsyncRunner]
-    Runner --> FFmpeg[FFmpeg]
-    Probe[TypedProbe] --> FFprobe[FFprobe]
-    Catalog[LiveCatalog] --> FFmpeg
-```
-
-The graph IR is the shared boundary. The compiler performs graph ordering,
-labeling, stream selection, escaping, and fan-out insertion; the runner owns
-process execution and typed failures.
+It is for a trusted local caller, not a sandbox: a graph can read and write any path the user can.
 
 ## Development
 
 ```bash
-git clone https://github.com/zeroemployeeorg/ffmpeg-zeo.git
-cd ffmpeg-zeo
-uv sync --extra dev --extra mcp
-make check
-uv build
+make setup     # npm ci
+make verify    # typecheck, lint, unit and parity tests, build
+make doctor
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the complete contributor workflow
-and [CHANGELOG.md](CHANGELOG.md) for release history.
+Integration tests run against a real ffmpeg 8.1.2 when `DT_FFMPEG_INTEGRATION=1`. See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md); differences from the Python package are listed in the changelog.
 
-## Support and security
+## The Python package
 
-Use [GitHub Issues](https://github.com/zeroemployeeorg/ffmpeg-zeo/issues) for
-reproducible bugs and feature requests. Include the output of
-`ffmpeg-zeo version`, the compiled argv, operating system, and FFmpeg build
-when reporting media-specific failures. Do not include private media or
-credentials.
+`ffmpeg-zeo 0.1.0` (Python 3.12+, `import ffmpeg_zeo`) is frozen in [`reference/python/`](reference/python/) and published on PyPI as before. It is not developed further and is not part of `make verify`; its golden argv are what the TypeScript parity suite checks against.
 
 ## License
 
-ffmpeg-zeo is licensed under Apache-2.0. FFmpeg and ffprobe are separate
-programs with their own licenses; downloaded BtbN LGPL builds are not part of
-the Python distribution. Review [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0. ffmpeg and ffprobe are separate programs with their own licenses and are not distributed here. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
