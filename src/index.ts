@@ -78,6 +78,7 @@ export {
   type TranscodeH264Options,
 } from "./recipes.js";
 export { formatValue, type Scalar } from "./value.js";
+export { parseFramemd5, parseMetadataPrint, parseVolumedetect, type FrameHash, type MetadataFrame, type VolumeDetection } from "./parsers.js";
 
 /**
  * The package version, read from package.json only. The same relative path works from
