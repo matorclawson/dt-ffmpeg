@@ -1,87 +1,50 @@
-# Contributing to ffmpeg-zeo
+# Contributing to dt-ffmpeg
 
-Thanks for helping improve ffmpeg-zeo. Bug fixes, tests, documentation, and
-focused feature proposals are welcome.
+Bug fixes, tests, documentation and focused feature proposals are welcome.
 
 ## Development setup
 
-You need Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), and FFmpeg
-with ffprobe on `PATH`.
+You need Node.js 24.12 or newer and ffmpeg with ffprobe (on `PATH`, or named by `FFMPEG_BINARY` and `FFPROBE_BINARY`).
 
 ```bash
-git clone https://github.com/zeroemployeeorg/ffmpeg-zeo.git
-cd ffmpeg-zeo
-uv sync --extra dev --extra mcp
-uv run ffmpeg-zeo doctor
+make setup     # npm ci, from the lockfile
+make doctor    # Node version and where ffmpeg and ffprobe were found
+make hooks     # optional: run make verify before every push
 ```
-
-You can instead set `FFMPEG_BINARY` and `FFPROBE_BINARY` to executable paths.
 
 ## Make changes
 
-- Keep the public import as `import ffmpeg_zeo`.
-- Add type annotations to public and internal Python APIs.
-- Prefer named recipes for common media operations.
-- Represent custom jobs as graph IR and compile before running.
-- Never assume an FFmpeg filter is available across builds.
-- Keep overwrite behavior explicit and non-interactive.
-- Add or update tests for every behavior change.
-- Update the README and changelog when changing user-facing behavior.
+- Represent jobs as graph IR and compile before running; never build a shell command line.
+- Prefer a recipe for a common operation; a new recipe gets a golden argv (when the Python package had it) or a labelled snapshot argv, plus an integration test against ffmpeg 8.1.2.
+- Never assume a filter exists in every ffmpeg build.
+- Keep overwrite behaviour explicit and ffmpeg non-interactive.
+- Add or update tests for every behaviour change; list every intentional difference from the Python package in the changelog.
+- Dependencies are pinned exactly; a new version is taken only once it has been published for at least 14 days.
 
 ## Checks
 
-Run the same checks used by CI:
-
 ```bash
-uv run ruff format --check src tests examples
-uv run ruff check src tests examples
-uv run ty check
-uv run pytest
-uv build
+make verify    # typecheck, lint, unit and parity tests, build
 ```
 
-To apply formatting:
-
-```bash
-uv run ruff format src tests examples
-uv run ruff check --fix src tests examples
-```
-
-Integration tests invoke real ffmpeg and ffprobe binaries. Keep generated
-outputs out of the repository.
+The integration suite runs only with `DT_FFMPEG_INTEGRATION=1` and an ffmpeg 8.1.2 binary; elsewhere it is skipped, never run against another version. Fixtures are generated with lavfi; do not commit media.
 
 ## Pull requests
 
 Keep pull requests focused and explain:
 
-1. The problem and intended behavior.
-2. Any public API, graph JSON, CLI, or MCP compatibility impact.
-3. The commands used to verify the change.
-4. Relevant FFmpeg version or platform details.
+1. The problem and the intended behaviour.
+2. Any change to the public API, the graph JSON, the CLI or the MCP tools.
+3. The commands used to verify it, and the ffmpeg version and platform.
 
-Do not commit media that you cannot redistribute, generated distributions,
-virtual environments, credentials, API tokens, or downloaded FFmpeg binaries.
+Do not commit media you cannot redistribute, build output, credentials or ffmpeg binaries.
 
 ## Versioning and releases
 
-ffmpeg-zeo follows Semantic Versioning. Before 1.0, a minor release may
-contain breaking API changes. The package version is sourced from
-`src/ffmpeg_zeo/__init__.py`; the Claude plugin manifest is kept in sync.
+dt-ffmpeg follows Semantic Versioning; before 1.0 a minor release may break the API. `make release` builds a source archive and its `.sha256` from an existing `v<version>` tag on the main branch and never overwrites an existing archive.
 
-Maintainers release through `.github/workflows/publish.yml`:
-
-1. Update `CHANGELOG.md` and verify all checks.
-2. Publish the candidate to TestPyPI with the manual workflow.
-3. Verify installation from TestPyPI.
-4. Push an annotated `vX.Y.Z` tag matching the package version.
-5. Confirm Trusted Publishing to PyPI and create the GitHub release.
-
-Never publish a locally rebuilt artifact after validation. Promote the exact
-wheel and source distribution produced by the release workflow.
+The frozen Python package in `reference/python/` is not changed.
 
 ## Reporting issues
 
-Open an issue at
-<https://github.com/zeroemployeeorg/ffmpeg-zeo/issues>. Include a minimal
-reproduction, compiled argv, platform, Python version, and FFmpeg version.
-Remove private paths, media, and credentials first.
+Open an issue with a minimal reproduction, the compiled argv, the platform, the Node.js and ffmpeg versions. Remove private paths, media and credentials first.
