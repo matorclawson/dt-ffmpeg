@@ -44,11 +44,11 @@ export function blackGraph(src: string, options: BlackOptions = {}): Graph {
 
 const NUMBER = "(-?\\d+(?:\\.\\d+)?(?:e[-+]?\\d+)?)";
 
-/** Parse `silencedetect` lines from stderr. A start without an end runs to the end of the input. */
+/** Parse `silencedetect` lines from stderr (the instance is named `Parsed_silencedetect_<n>` when ffmpeg parsed it from a graph). A start without an end runs to the end of the input. */
 export function parseSilence(stderr: string): DetectedRange[] {
   const ranges: DetectedRange[] = [];
   let open: number | null = null;
-  const pattern = new RegExp(`\\[silencedetect @ [^\\]]+\\] silence_(start|end): ${NUMBER}`, "g");
+  const pattern = new RegExp(`\\[(?:Parsed_)?silencedetect(?:_\\d+)? @ [^\\]]+\\] silence_(start|end): ${NUMBER}`, "g");
   for (const match of stderr.matchAll(pattern)) {
     const value = Number(match[2]);
     if (match[1] === "start") open = value;
@@ -63,7 +63,7 @@ export function parseSilence(stderr: string): DetectedRange[] {
 
 /** Parse `blackdetect` lines from stderr. */
 export function parseBlack(stderr: string): DetectedRange[] {
-  const pattern = new RegExp(`\\[blackdetect @ [^\\]]+\\] black_start: ?${NUMBER} black_end: ?${NUMBER}`, "g");
+  const pattern = new RegExp(`\\[(?:Parsed_)?blackdetect(?:_\\d+)? @ [^\\]]+\\] black_start: ?${NUMBER} black_end: ?${NUMBER}`, "g");
   return [...stderr.matchAll(pattern)].map((match) => ({ start: Number(match[1]), end: Number(match[2]) }));
 }
 

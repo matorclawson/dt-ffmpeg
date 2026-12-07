@@ -5,8 +5,8 @@ import { blackGraph, getArgs, parseBlack, parseSilence, silenceGraph } from "../
 describe("detection parsing", () => {
   it("pairs silence starts and ends, and leaves a trailing start open", () => {
     const stderr = [
-      "[silencedetect @ 0x6000] silence_start: 1.5",
-      "[silencedetect @ 0x6000] silence_end: 3.25 | silence_duration: 1.75",
+      "[Parsed_silencedetect_0 @ 0x6000] silence_start: 1.5",
+      "[Parsed_silencedetect_0 @ 0x6000] silence_end: 3.25 | silence_duration: 1.75",
       "frame= 10 fps=0.0",
       "[silencedetect @ 0x6000] silence_start: -0.002",
       "[silencedetect @ 0x6000] silence_end: 0.8 | silence_duration: 0.802",
@@ -20,7 +20,7 @@ describe("detection parsing", () => {
   });
   it("reads black ranges in both spacings ffmpeg has used", () => {
     const stderr = [
-      "[blackdetect @ 0x7000] black_start:0 black_end:1.5 black_duration:1.5",
+      "[Parsed_blackdetect_1 @ 0x7000] black_start:0 black_end:1.5 black_duration:1.5",
       "[blackdetect @ 0x7000] black_start: 4.2 black_end: 6 black_duration: 1.8",
     ].join("\n");
     expect(parseBlack(stderr)).toEqual([
