@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { ambientBed, duckedMix, framemd5, input, mixOneShots, pcmPipeOut } from "../src/index.js";
 import { run } from "../src/run.js";
+import { PINNED_TOKEN, versionToken } from "./helpers/ffmpeg-version.js";
 
 /** Studio recipes against the pinned ffmpeg 8.1.2. Runs only when DT_FFMPEG_INTEGRATION=1 (the ENG-UK gate). */
 const enabled = process.env["DT_FFMPEG_INTEGRATION"] === "1";
@@ -36,7 +37,7 @@ describe.skipIf(!enabled)("studio recipes against ffmpeg 8.1.2", () => {
 
   beforeAll(() => {
     const first = execFileSync(process.env["FFMPEG_BINARY"] || "ffmpeg", ["-version"], { encoding: "utf8" }).split("\n")[0] ?? "";
-    expect(first).toContain("ffmpeg version n8.1.2");
+    expect(versionToken(first)).toMatch(PINNED_TOKEN);
   });
 
   it("framemd5 prints one hash line per frame", { timeout: 120_000 }, async () => {

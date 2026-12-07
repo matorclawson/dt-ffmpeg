@@ -13,6 +13,7 @@ import {
   type MeasuredGainReport,
 } from "../src/index.js";
 import { run } from "../src/run.js";
+import { PINNED_TOKEN, versionToken } from "./helpers/ffmpeg-version.js";
 
 /**
  * measuredGain against the pinned ffmpeg 8.1.2. Runs only when DT_FFMPEG_INTEGRATION=1 (set by the ENG-UK
@@ -20,7 +21,6 @@ import { run } from "../src/run.js";
  * no fixture depends on crest-factor tricks.
  */
 const enabled = process.env["DT_FFMPEG_INTEGRATION"] === "1";
-const PINNED = "8.1.2";
 const evidenceDir = process.env["DT_EVIDENCE_DIR"];
 
 describe.skipIf(!enabled)("measuredGain against ffmpeg 8.1.2", () => {
@@ -63,7 +63,7 @@ describe.skipIf(!enabled)("measuredGain against ffmpeg 8.1.2", () => {
 
   beforeAll(() => {
     const first = execFileSync(process.env["FFMPEG_BINARY"] || "ffmpeg", ["-version"], { encoding: "utf8" }).split("\n")[0] ?? "";
-    expect(first).toContain(`ffmpeg version n${PINNED}`);
+    expect(versionToken(first)).toMatch(PINNED_TOKEN);
   });
 
   it("brings a quiet clip to -16 +/- 0.5 with one constant gain and no limit", { timeout: 180_000 }, async () => {

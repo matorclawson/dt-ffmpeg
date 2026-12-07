@@ -13,6 +13,7 @@ import {
   type Stream,
 } from "../src/index.js";
 import { run } from "../src/run.js";
+import { PINNED_TOKEN, versionToken } from "./helpers/ffmpeg-version.js";
 
 /**
  * Integration tests against the pinned ffmpeg 8.1.2 (dt-video SOW-01 section 6.2). They run only when
@@ -20,7 +21,6 @@ import { run } from "../src/run.js";
  * against another version. Fixtures are generated here with lavfi and fixed seeds; nothing binary is committed.
  */
 const enabled = process.env["DT_FFMPEG_INTEGRATION"] === "1";
-const PINNED = "8.1.2";
 const evidenceDir = process.env["DT_EVIDENCE_DIR"];
 
 describe.skipIf(!enabled)("loudness against ffmpeg 8.1.2", () => {
@@ -73,7 +73,7 @@ describe.skipIf(!enabled)("loudness against ffmpeg 8.1.2", () => {
   beforeAll(() => {
     const cmd = process.env["FFMPEG_BINARY"] || "ffmpeg";
     const first = execFileSync(cmd, ["-version"], { encoding: "utf8" }).split("\n")[0] ?? "";
-    expect(first).toContain(`ffmpeg version n${PINNED}`);
+    expect(versionToken(first)).toMatch(PINNED_TOKEN);
   });
 
   it("brings a quiet clip to -16 LUFS +/- 0.5 with the peak under -1.0 and the input untouched", { timeout: 180_000 }, async () => {
@@ -88,7 +88,7 @@ describe.skipIf(!enabled)("loudness against ffmpeg 8.1.2", () => {
     expect(report.after?.integrated).toBeLessThan(-15.5);
     expect(report.after?.truePeak).toBeLessThanOrEqual(-1.0);
     expect(report.normalizationType === "linear" || report.normalizationType === "dynamic").toBe(true);
-    expect(report.ffmpeg).toBe(`n${PINNED}`);
+    expect(report.ffmpeg).toMatch(PINNED_TOKEN);
     expect(existsSync(join(dir, "quiet.m4a"))).toBe(true);
     expect(statSync(src).size).toBe(before.size);
     expect(statSync(src).mtimeMs).toBe(before.mtimeMs);
