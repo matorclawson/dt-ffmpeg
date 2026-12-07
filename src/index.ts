@@ -114,3 +114,14 @@ export {
 } from "./catalog.js";
 export { MCP_TOOLS, findTool, type McpTool } from "./mcp-tools.js";
 export { handleMessage, serve } from "./mcp-server.js";
+export {
+  blackGraph,
+  detectBlack,
+  detectSilence,
+  parseBlack,
+  parseSilence,
+  silenceGraph,
+  type BlackOptions,
+  type DetectedRange,
+  type SilenceOptions,
+} from "./detect.js";
