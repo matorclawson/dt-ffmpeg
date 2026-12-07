@@ -113,3 +113,4 @@ export {
   type FilterInfo,
 } from "./catalog.js";
 export { MCP_TOOLS, findTool, type McpTool } from "./mcp-tools.js";
+export { handleMessage, serve } from "./mcp-server.js";

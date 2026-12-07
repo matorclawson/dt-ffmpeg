@@ -24,7 +24,8 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "dt-ffmpeg": "./bin/dt-ffmpeg.js"
+    "dt-ffmpeg": "./bin/dt-ffmpeg.js",
+    "dt-ffmpeg-mcp": "./bin/dt-ffmpeg-mcp.js"
   },
   "files": [
     "dist",
