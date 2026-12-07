@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { scratchDir } from "./helpers/scratch.js";
 
-import { LoudnessJobError, MEASURED_GAIN_DEFAULTS, measuredGain, planGain } from "../src/index.js";
+import { LoudnessJobError, MEASURED_GAIN_DEFAULTS, measuredGain, planGain, planStudioGain } from "../src/index.js";
 
 const d = MEASURED_GAIN_DEFAULTS;
 
@@ -117,5 +117,26 @@ if (a.join(" ").includes("volume=")) {
   it("fails the verify step when the output is not where the constant gain should land it", async () => {
     setup(block("-26.0", "-12.0"), block("-17.2", "-3"));
     await expect(measuredGain(src(), join(dir, `o${n}.m4a`), { cmd })).rejects.toMatchObject({ check: "integrated" });
+  });
+
+  it("compareStudioChain applies the studio's gain to -14 and its limiter, and reports without the constant windows", async () => {
+    setup(block("-20.0", "-4.0"), block("-14.2", "-2.1"));
+    const dst = join(dir, `o${n}.m4a`);
+    const report = await measuredGain(src(), dst, { cmd, compareStudioChain: true });
+    expect(report).toMatchObject({ mode: "studioChain", gainDb: 6, limitedBy: "none", passed: true });
+    expect(report.shortfallLu).toBeCloseTo(0.2);
+    const argv = JSON.parse(readFileSync(argvLog, "utf8")) as string[];
+    const graph = argv[argv.indexOf("-filter_complex") + 1] ?? "";
+    // The studio writes one comma chain; compile labels each step. Same filters, same values (keys sorted).
+    expect(graph).toBe("[0:a]volume=6.00dB[s0];[s0]alimiter=attack=3:level=false:limit=0.7943:release=60[s1]");
+    expect(readFileSync(dst, "utf8")).toBe("encoded");
+  });
+});
+
+describe("planStudioGain", () => {
+  it("targets -14 with two decimals, no peak cap, clamped at 30 dB", () => {
+    expect(planStudioGain(-20.123)).toEqual({ gainDb: 6.12, neededGainDb: expect.closeTo(6.123, 5) as unknown as number, limitedBy: "none" });
+    expect(planStudioGain(-60)).toMatchObject({ gainDb: 30, limitedBy: "clamp" });
+    expect(planStudioGain(-10)).toMatchObject({ gainDb: -4, limitedBy: "none" });
   });
 });

@@ -26,6 +26,8 @@ export {
   measuredGain,
   MEASURED_GAIN_DEFAULTS,
   planGain,
+  planStudioGain,
+  STUDIO_CHAIN,
   type GainLimit,
   type GainPlan,
   type MeasuredGainOptions,

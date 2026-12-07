@@ -44,6 +44,19 @@ export const MEASURED_GAIN_DEFAULTS: MeasuredGainTargets = {
 
 export type GainLimit = "none" | "peak" | "clamp";
 
+/**
+ * dt-broadcastingstudio's current loudness chain (scripts/post/post.mjs, SOW-01 3.7), kept for the phase 7
+ * comparison only: one gain to -14 LUFS (limited to +/-30 dB, written with two decimals), then `alimiter` at -2 dBFS.
+ */
+export const STUDIO_CHAIN = { integrated: -14, maxGainDb: 30, limit: 0.7943, attack: 3, release: 60 } as const;
+
+/** The studio chain's gain for a measured integrated loudness: no peak cap, no floor. */
+export function planStudioGain(integrated: number): { gainDb: number; neededGainDb: number; limitedBy: GainLimit } {
+  const needed = STUDIO_CHAIN.integrated - integrated;
+  const gain = Math.max(-STUDIO_CHAIN.maxGainDb, Math.min(STUDIO_CHAIN.maxGainDb, needed));
+  return { gainDb: Number(gain.toFixed(2)), neededGainDb: needed, limitedBy: gain === needed ? "none" : "clamp" };
+}
+
 export interface GainPlan {
   gainDb: number;
   limitedBy: GainLimit;
@@ -81,7 +94,8 @@ export function planGain(m: Pick<Measurement, "integrated" | "truePeak">, target
 }
 
 export interface MeasuredGainReport {
-  mode: "constant";
+  /** `studioChain` only with `compareStudioChain`. */
+  mode: "constant" | "studioChain";
   gainDb: number | null;
   neededGainDb: number | null;
   limitedBy: GainLimit | null;
@@ -104,6 +118,12 @@ export interface MeasuredGainOptions extends RunOptions {
   filtergraph?: (audio: Stream) => Stream;
   video?: "copy" | "none";
   reportPath?: string;
+  /**
+   * Phase 7 comparison, not a normaliser: apply the studio's current chain (`STUDIO_CHAIN`: gain to -14 LUFS, then
+   * `alimiter`) instead of the constant mode. `targets` are ignored; the result is re-measured and reported, but not
+   * held to the constant mode's windows. The report's mode is `studioChain`.
+   */
+  compareStudioChain?: boolean;
 }
 
 const section = (m: Measurement): LoudnessSection => ({
@@ -120,10 +140,10 @@ const section = (m: Measurement): LoudnessSection => ({
  * report on failure.
  */
 export async function measuredGain(src: string, dst: string, options: MeasuredGainOptions = {}): Promise<MeasuredGainReport> {
-  const { targets: given, span, filtergraph, video = "none", reportPath, ...runOptions } = options;
+  const { targets: given, span, filtergraph, video = "none", reportPath, compareStudioChain = false, ...runOptions } = options;
   const targets: MeasuredGainTargets = { ...MEASURED_GAIN_DEFAULTS, ...given };
   const report: MeasuredGainReport = {
-    mode: "constant",
+    mode: compareStudioChain ? "studioChain" : "constant",
     gainDb: null,
     neededGainDb: null,
     limitedBy: null,
@@ -191,7 +211,16 @@ export async function measuredGain(src: string, dst: string, options: MeasuredGa
       return await fail("pass1", asLoudness(cause));
     }
     report.before = { ...section(measured), peakToLoudnessRatio: measured.truePeak - measured.integrated };
-    const plan = planGain(measured, targets);
+    const studio = compareStudioChain ? planStudioGain(measured.integrated) : null;
+    const plan = studio
+      ? {
+          ...studio,
+          expectedIntegrated: measured.integrated + studio.gainDb,
+          expectedTruePeak: measured.truePeak + studio.gainDb,
+          shortfallLu: Math.max(0, STUDIO_CHAIN.integrated - (measured.integrated + studio.gainDb)),
+          refused: false,
+        }
+      : planGain(measured, targets);
     report.gainDb = plan.gainDb;
     report.neededGainDb = plan.neededGainDb;
     report.limitedBy = plan.limitedBy;
@@ -222,7 +251,11 @@ export async function measuredGain(src: string, dst: string, options: MeasuredGa
     const source = input(src, inputOptions);
     let audio = source.audio;
     if (filtergraph) audio = filtergraph(audio);
-    const gained = audio.filter("volume", [`${plan.gainDb}dB`]);
+    const gained = studio
+      ? audio
+          .filter("volume", [`${studio.gainDb.toFixed(2)}dB`])
+          .filter("alimiter", [], { limit: STUDIO_CHAIN.limit, attack: STUDIO_CHAIN.attack, release: STUDIO_CHAIN.release, level: "false" })
+      : audio.filter("volume", [`${plan.gainDb}dB`]);
     const outOptions: Options = { ar: 48000, "c:a": "aac", "b:a": "160k" };
     if (video === "copy") outOptions["c:v"] = "copy";
     if ([".mp4", ".m4a"].includes(ext.toLowerCase())) outOptions["movflags"] = "+faststart";
@@ -241,6 +274,19 @@ export async function measuredGain(src: string, dst: string, options: MeasuredGa
     }
     report.after = section(after);
     const values = { ...numbers, afterIntegrated: after.integrated, afterTruePeak: after.truePeak };
+    if (studio) {
+      const now = await stat(src);
+      if (now.size !== before.size || now.mtimeMs !== before.mtimeMs) {
+        return await fail("verify", new LoudnessError("the input changed while the job ran", "inputChanged", null, values));
+      }
+      report.shortfallLu = Math.max(0, STUDIO_CHAIN.integrated - after.integrated);
+      const written = await stat(tmp);
+      await rename(tmp, dst);
+      report.output.sizeBytes = written.size;
+      report.passed = true;
+      if (reportPath !== undefined) await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+      return report;
+    }
     const high = targets.integrated + targets.tolerance;
     const low = plan.limitedBy === "none" ? targets.integrated - targets.tolerance : targets.floor;
     if (after.integrated > high || after.integrated < low) {
