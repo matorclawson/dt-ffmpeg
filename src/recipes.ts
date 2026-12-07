@@ -15,6 +15,12 @@ export interface ThumbnailOptions {
 export interface TranscodeH264Options {
   crf?: number;
   preset?: string;
+  /** Output pixel format, for example `yuv420p` for players that need it. Omitted: ffmpeg's choice (Python's argv). */
+  pixFmt?: string;
+  /** AAC bitrate, for example `192k`. Omitted: ffmpeg's default (Python's argv). */
+  audioBitrate?: string;
+  /** Move the index to the front of the file (`-movflags +faststart`). Default false (Python's argv). */
+  faststart?: boolean;
 }
 export interface ExtractAudioOptions {
   codec?: string;
@@ -26,9 +32,16 @@ export interface ScaleOptions {
 export interface ClipOptions {
   start: TimeValue;
   end?: TimeValue;
+  /** `-avoid_negative_ts` for the stream-copied output; `make_zero` starts timestamps at 0. Omitted: Python's argv. */
+  avoidNegativeTs?: "make_zero" | "make_non_negative" | "auto" | "disabled";
 }
 
 const always = (stream: Stream): Graph => stream.overwrite("always").build();
+
+const nonEmpty = (value: string, name: string): string => {
+  if (value === "") throw new GraphError(`${name} must not be empty`);
+  return value;
+};
 
 export function convert(src: string, dst: string, options: ConvertOptions = {}): Graph {
   return input(src).output(dst).overwrite(options.overwrite ?? "always").build();
@@ -39,8 +52,12 @@ export function thumbnail(src: string, dst: string, options: ThumbnailOptions = 
 }
 
 export function transcodeH264(src: string, dst: string, options: TranscodeH264Options = {}): Graph {
-  const { crf = 23, preset = "medium" } = options;
-  return always(input(src).output(dst, { vcodec: "libx264", crf, preset, acodec: "aac" }));
+  const { crf = 23, preset = "medium", pixFmt, audioBitrate, faststart = false } = options;
+  const out: Options = { vcodec: "libx264", crf, preset, acodec: "aac" };
+  if (pixFmt !== undefined) out["pix_fmt"] = nonEmpty(pixFmt, "pixFmt");
+  if (audioBitrate !== undefined) out["b:a"] = nonEmpty(audioBitrate, "audioBitrate");
+  if (faststart) out["movflags"] = "+faststart";
+  return always(input(src).output(dst, out));
 }
 
 export function extractAudio(src: string, dst: string, options: ExtractAudioOptions = {}): Graph {
@@ -59,7 +76,9 @@ export function scale(src: string, dst: string, options: ScaleOptions = {}): Gra
 export function clip(src: string, dst: string, options: ClipOptions): Graph {
   const input_: Options = { ss: options.start };
   if (options.end !== undefined) input_["to"] = options.end;
-  return always(input(src, input_).output(dst, { c: "copy" }));
+  const out: Options = { c: "copy" };
+  if (options.avoidNegativeTs !== undefined) out["avoid_negative_ts"] = options.avoidNegativeTs;
+  return always(input(src, input_).output(dst, out));
 }
 
 export function burnSubtitles(src: string, dst: string, subtitles: string): Graph {

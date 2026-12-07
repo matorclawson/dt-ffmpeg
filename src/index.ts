@@ -99,7 +99,7 @@ export function readVersion(): string {
 }
 
 export const version: string = readVersion();
-export { ambientBed, duckedMix, framemd5, mixOneShots, pcmPipeOut, type AmbientBedOptions, type Framemd5Options, type OneShot, type PcmPipeOutOptions } from "./studio-recipes.js";
+export { ambientBed, concatList, concatSegments, duckedMix, framemd5, mixOneShots, pcmPipeOut, type AmbientBedOptions, type ConcatSegmentsOptions, type Framemd5Options, type OneShot, type PcmPipeOutOptions } from "./studio-recipes.js";
 export {
   filterHelp,
   hasFilter,

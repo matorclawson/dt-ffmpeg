@@ -81,3 +81,35 @@ export function duckedMix(voice: string, background: string, commandFile: string
   const mix = filterStreams([input(voice).audio, bgm], "amix", [], { inputs: 2, duration: "longest", dropout_transition: 0 });
   return output([mix], dst, { "c:a": "libmp3lame", "q:a": 4 }).overwrite("always").build();
 }
+
+/**
+ * The text of a concat-demuxer list file for `paths`: one `file '<path>'` line each, with a single quote written as
+ * `'\''` (ffmpeg's quoting). Paths with a newline cannot be listed and are refused. The caller writes the file.
+ */
+export function concatList(paths: string[]): string {
+  if (paths.length === 0) throw new GraphError("concatList needs at least one path");
+  return paths
+    .map((path) => {
+      if (path === "" || /[\r\n]/.test(path)) throw new GraphError("concat list paths must be non-empty and on one line");
+      return `file '${path.replaceAll("'", "'\\''")}'\n`;
+    })
+    .join("");
+}
+
+export interface ConcatSegmentsOptions {
+  /** The demuxer's `-safe`: 0 allows absolute paths and `..` in the list. Omitted: ffmpeg's default (1). */
+  safe?: 0 | 1;
+}
+
+/**
+ * Join the files named in a concat-demuxer list (see `concatList`) by stream copy: `-f concat [-safe n] -i list -c copy`.
+ * Unlike `concatDemuxer`, which keeps the Python reference's concat *filter* (re-encoded, video only), this keeps every
+ * stream and re-encodes nothing; the segments must share codecs and parameters. Relative paths in the list resolve
+ * against the list file's directory.
+ */
+export function concatSegments(listFile: string, dst: string, options: ConcatSegmentsOptions = {}): Graph {
+  if (listFile === "") throw new GraphError("listFile must not be empty");
+  const inputOptions: Record<string, string | number> = { f: "concat" };
+  if (options.safe !== undefined) inputOptions["safe"] = options.safe;
+  return input(listFile, inputOptions).output(dst, { c: "copy" }).overwrite("always").build();
+}
