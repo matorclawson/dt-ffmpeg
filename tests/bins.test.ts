@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { BinaryNotFoundError, cacheDir, doctor, resolveBinaries } from "../src/index.js";
+import { BinaryNotFoundError, cacheDir, doctor, resolveBinaries, resolveBinary } from "../src/index.js";
 
 let root: string;
 
@@ -138,5 +138,22 @@ describe("doctor", () => {
   it("returns ok false with an error string instead of throwing", () => {
     const report = doctor(options({ PATH: "", XDG_CACHE_HOME: join(root, "empty") }));
     expect(report).toEqual({ ok: false, error: expect.stringMatching(/^ffmpeg not found/) });
+  });
+});
+
+describe("resolveBinary", () => {
+  it("returns the variable, then PATH, then the bare name when the executable is missing", () => {
+    const home = join(root, "home");
+    const viaVariable = exe(join(root, "v"), "ffmpeg");
+    expect(resolveBinary("ffmpeg", { ...options({ FFMPEG_BINARY: viaVariable, PATH: "" }), home })).toBe(viaVariable);
+    const viaPath = exe(join(root, "bin"), "ffprobe");
+    expect(resolveBinary("ffprobe", { ...options({ PATH: join(root, "bin") }), home })).toBe(viaPath);
+    expect(resolveBinary("ffmpeg", { ...options({ PATH: "" }), home })).toBe("ffmpeg");
+  });
+  it("does not need the other executable to exist", () => {
+    const home = join(root, "home");
+    const only = exe(join(root, "only"), "ffmpeg");
+    expect(resolveBinary("ffmpeg", { ...options({ PATH: join(root, "only") }), home })).toBe(only);
+    expect(() => resolveBinaries({ ...options({ PATH: join(root, "only") }), home })).toThrow(BinaryNotFoundError);
   });
 });

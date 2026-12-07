@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-import { resolveBinaries } from "./bins.js";
+import { resolveBinary } from "./bins.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -72,7 +72,7 @@ export interface CatalogOptions {
 }
 
 async function ffmpegText(args: string[], options: CatalogOptions): Promise<string> {
-  const cmd = options.cmd ?? resolveBinaries(options.env === undefined ? {} : { env: options.env }).ffmpeg;
+  const cmd = options.cmd ?? resolveBinary("ffmpeg", options.env === undefined ? {} : { env: options.env });
   const [file, ...prefix] = typeof cmd === "string" ? [cmd] : cmd;
   if (file === undefined) throw new Error("empty cmd");
   try {

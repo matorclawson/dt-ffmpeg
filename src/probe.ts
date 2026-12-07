@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { optionsToArgs } from "./compile.js";
+import { resolveBinary } from "./bins.js";
 import { FFmpegError } from "./errors.js";
 import type { Options } from "./ir.js";
 import { startProcess, type ProcessOptions } from "./process.js";
@@ -95,7 +96,7 @@ export function summarize(result: ProbeResult): ProbeSummary {
 }
 
 export interface ProbeOptions extends ProcessOptions {
-  /** The command, or a command prefix. Default: `FFPROBE_BINARY`, then `ffprobe` on `PATH`. */
+  /** The command, or a command prefix. Default: `FFPROBE_BINARY`, then `PATH`, then the cache directory. */
   cmd?: string | string[];
   /** Extra ffprobe options, such as `{ show_frames: null }`. */
   options?: Options;
@@ -103,7 +104,7 @@ export interface ProbeOptions extends ProcessOptions {
 
 /** Run ffprobe on a file or URL. */
 export async function probe(filename: string, options: ProbeOptions = {}): Promise<ProbeResult> {
-  const { cmd = (options.env ?? process.env)["FFPROBE_BINARY"] || "ffprobe" } = options;
+  const { cmd = resolveBinary("ffprobe", options.env ? { env: options.env } : {}) } = options;
   const argv = [
     ...(typeof cmd === "string" ? [cmd] : cmd),
     "-show_format",

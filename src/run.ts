@@ -11,6 +11,7 @@ import {
   type ProcessResult,
   type RunningProcess,
 } from "./process.js";
+import { resolveBinary } from "./bins.js";
 import { progressParser, type Progress } from "./progress.js";
 
 export { BinaryNotFoundError, FFmpegAbortError, FFmpegError, FFmpegTimeoutError } from "./errors.js";
@@ -18,7 +19,7 @@ export { DEFAULT_STDERR_LIMIT, DEFAULT_STDOUT_LIMIT, type ProcessResult } from "
 export type { Progress } from "./progress.js";
 
 export interface CommonRunOptions extends ProcessOptions {
-  /** The command, or a command prefix. Default: `FFMPEG_BINARY`, then `ffmpeg` on `PATH`. */
+  /** The command, or a command prefix. Default: `FFMPEG_BINARY`, then `PATH`, then the cache directory. */
   cmd?: string | string[];
   /** Replaces the graph's overwrite policy. */
   overwrite?: OverwritePolicy;
@@ -65,7 +66,7 @@ function makeOutputDirectories(graph: Graph, cwd: string, argv: string[]): void 
 }
 
 function start(graph: Graph, options: StreamingOptions, capture: boolean): RunningProcess & { argv: string[] } {
-  const { cmd = (options.env ?? process.env)["FFMPEG_BINARY"] || "ffmpeg", onProgress } = options;
+  const { cmd = resolveBinary("ffmpeg", options.env ? { env: options.env } : {}), onProgress } = options;
   const effective = options.overwrite ? { ...graph, overwrite: options.overwrite } : graph;
   const argv = [
     ...(typeof cmd === "string" ? [cmd] : cmd),

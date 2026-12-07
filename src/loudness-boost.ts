@@ -5,6 +5,7 @@ import { rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
+import { resolveBinary } from "./bins.js";
 import { FFmpegError } from "./errors.js";
 import { input, output, type Stream } from "./fluent.js";
 import type { Options } from "./ir.js";
@@ -118,7 +119,7 @@ export async function sameInode(a: string, b: string): Promise<boolean> {
 }
 
 export async function detectFfmpeg(options: RunOptions): Promise<string> {
-  const cmd = options.cmd ?? ((options.env ?? process.env)["FFMPEG_BINARY"] || "ffmpeg");
+  const cmd = options.cmd ?? resolveBinary("ffmpeg", options.env ? { env: options.env } : {});
   const [file, ...prefix] = typeof cmd === "string" ? [cmd] : cmd;
   if (file === undefined) throw new Error("empty cmd");
   const { stdout } = await execFileAsync(file, [...prefix, "-version"], { env: options.env, timeout: 15_000 });

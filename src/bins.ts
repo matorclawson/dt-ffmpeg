@@ -91,27 +91,40 @@ function notFound(name: string): BinaryNotFoundError {
  * @throws BinaryNotFoundError naming the executable that is missing; `ffmpeg` is checked first.
  */
 export function resolveBinaries(options: ResolveOptions = {}): BinaryInfo {
-  const env = options.env ?? process.env;
-  const platform = options.platform ?? process.platform;
-  const cache = cacheDir(options);
-
-  const find = (name: "ffmpeg" | "ffprobe"): { path: string; source: BinarySource } => {
-    const fromVariable = fromEnv(`${name.toUpperCase()}_BINARY`, env, platform);
-    if (fromVariable) return { path: fromVariable, source: "env" };
-    const found = onPath(name, env, platform);
-    if (found) return { path: found, source: "path" };
-    for (const candidate of candidates(name, platform)) {
-      const full = join(cache, candidate);
-      if (isExecutableFile(full, platform)) return { path: full, source: "cache" };
-    }
-    throw notFound(name);
-  };
-
-  const ffmpeg = find("ffmpeg");
-  const ffprobe = find("ffprobe");
+  const ffmpeg = findBinary("ffmpeg", options);
+  const ffprobe = findBinary("ffprobe", options);
   const sources = [ffmpeg.source, ffprobe.source];
   const source: BinarySource = sources.includes("env") ? "env" : sources.includes("cache") ? "cache" : "path";
   return { ffmpeg: ffmpeg.path, ffprobe: ffprobe.path, source, license: null };
+}
+
+function findBinary(name: "ffmpeg" | "ffprobe", options: ResolveOptions): { path: string; source: BinarySource } {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  const fromVariable = fromEnv(`${name.toUpperCase()}_BINARY`, env, platform);
+  if (fromVariable) return { path: fromVariable, source: "env" };
+  const found = onPath(name, env, platform);
+  if (found) return { path: found, source: "path" };
+  const cache = cacheDir(options);
+  for (const candidate of candidates(name, platform)) {
+    const full = join(cache, candidate);
+    if (isExecutableFile(full, platform)) return { path: full, source: "cache" };
+  }
+  throw notFound(name);
+}
+
+/**
+ * The command `run`, `probe` and the catalog use: the same order as `resolveBinaries` for one executable, but a
+ * missing executable yields its bare name, so the failure stays the spawn error (`BinaryNotFoundError`) at the
+ * point of use instead of a second error type before it.
+ */
+export function resolveBinary(name: "ffmpeg" | "ffprobe", options: ResolveOptions = {}): string {
+  try {
+    return findBinary(name, options).path;
+  } catch (error) {
+    if (error instanceof BinaryNotFoundError) return name;
+    throw error;
+  }
 }
 
 /** The `doctor` result: the same keys as the Python package's `doctor` command and MCP tool. */

@@ -4,6 +4,7 @@ export {
   cacheDir,
   doctor,
   resolveBinaries,
+  resolveBinary,
   type BinaryInfo,
   type BinarySource,
   type DoctorReport,
