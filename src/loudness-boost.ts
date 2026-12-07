@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -82,9 +82,23 @@ const section = (m: { integrated: number; truePeak: number; lra: number; thresho
   threshold: m.threshold,
 });
 
-/** realpath of the parent plus the basename: the output does not exist yet, the input does. */
+/**
+ * realpath of the parent plus the basename: the output does not exist yet, the input does. A final component
+ * that is a symlink is followed even when its target does not exist yet, so a report path that links to the
+ * output is seen as the output.
+ */
 export function canonical(path: string): string {
-  const full = resolve(path);
+  let full = resolve(path);
+  for (let hops = 0; hops < 40; hops += 1) {
+    let target: string;
+    try {
+      if (!lstatSync(full).isSymbolicLink()) break;
+      target = readlinkSync(full);
+    } catch {
+      break;
+    }
+    full = resolve(dirname(full), target);
+  }
   let parent: string;
   try {
     parent = realpathSync(dirname(full));

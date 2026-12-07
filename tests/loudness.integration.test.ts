@@ -121,14 +121,16 @@ describe.skipIf(!enabled)("loudness against ffmpeg 8.1.2", () => {
     expect(listing()).toEqual([...before, "silent.report.json"].sort());
   });
 
-  // Characterisation rows: what 8.1.2 does is recorded on the first ENG-UK run and pinned afterwards
-  // (SOW section 6.3). Until then they assert the invariants that must hold either way.
-  const characterise: [string, () => Promise<string>][] = [
-    ["peaklimited", () => noiseAt("peaklimited", -20, (s) => s.filter("volume", [], { volume: "18dB", enable: "between(t,5,5.05)" }))],
-    ["click", () => noiseAt("click", -34, (s) => s.filter("volume", [], { volume: "40dB", enable: "between(t,5,5.05)" }))],
-    ["wide-lra", () => noiseAt("wide-lra", -22, (s) => s.filter("volume", [], { volume: "-45dB", enable: "between(t,6,12)" }))],
+  // Outcomes of ffmpeg 8.1.2 as recorded on ENG-UK (6 Dec 2026, gate dtff-phase4e) and pinned (SOW section 6.3).
+  // peaklimited and wide-lra pass; click misses the loudness window in the verify step (the transient makes the
+  // dynamic pass settle at -17.55 LUFS) and fails cleanly with its numbers. No fixture reaches the LRA-drop
+  // check on this version; that check is covered by the stub-ffmpeg unit tests.
+  const characterise: [string, "pass" | "integrated", () => Promise<string>][] = [
+    ["peaklimited", "pass", () => noiseAt("peaklimited", -20, (s) => s.filter("volume", [], { volume: "18dB", enable: "between(t,5,5.05)" }))],
+    ["click", "integrated", () => noiseAt("click", -34, (s) => s.filter("volume", [], { volume: "40dB", enable: "between(t,5,5.05)" }))],
+    ["wide-lra", "pass", () => noiseAt("wide-lra", -22, (s) => s.filter("volume", [], { volume: "-45dB", enable: "between(t,6,12)" }))],
   ];
-  it.each(characterise)("characterises %s: either passes or fails cleanly with the numbers", { timeout: 240_000 }, async (name, make) => {
+  it.each(characterise)("pins %s: %s", { timeout: 240_000 }, async (name, expected, make) => {
     const src = await make();
     const before = listing();
     const beforeStat = statSync(src);
@@ -137,8 +139,11 @@ describe.skipIf(!enabled)("loudness against ffmpeg 8.1.2", () => {
     const report = failed ? result.report : result;
     record(name, report);
     expect(statSync(src).mtimeMs).toBe(beforeStat.mtimeMs);
+    expect(failed).toBe(expected !== "pass");
     if (failed) {
       expect(report.passed).toBe(false);
+      expect(report.failedAt).toBe("verify");
+      expect(report.failure?.check).toBe(expected);
       expect(report.failure?.values).toBeDefined();
       expect(existsSync(join(dir, `${name}.m4a`))).toBe(false);
       expect(listing()).toEqual([...before, `${name}.report.json`].sort());
